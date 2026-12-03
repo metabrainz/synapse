@@ -21,4 +21,10 @@ for dir in "$work"/*/; do
         --output "clients/python/synapse_events/$tenant.py"
 done
 
-npx --yes openapi-typescript@7.4.4 "$work/openapi.json" -o clients/typescript/index.d.ts
+npx --yes openapi-typescript@7.4.4 "$work/api.json" -o clients/typescript/index.d.ts
+
+for dir in "$work"/*/; do
+    tenant=$(basename "$dir")
+    npx --yes json-schema-to-typescript@15.0.4 -i "$dir/events.schema.json" -o "clients/typescript/$tenant.d.ts" --no-additionalProperties
+    echo "export * as $tenant from \"./$tenant\";" >> clients/typescript/index.d.ts
+done
