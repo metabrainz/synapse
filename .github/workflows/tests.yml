@@ -19,6 +19,11 @@ jobs:
       - name: Check formatting, tidy, and vet
         run: make check
 
+      - name: Check generated types are up to date
+        run: |
+          pipx install uv
+          make types-check
+
       - name: Build all binaries
         run: make build
 

@@ -57,6 +57,29 @@ make test-integration
 
 Integration tests spin up Postgres, Redis, and RabbitMQ containers, run all migrations, and exercise the full pipeline end-to-end.
 
+## Types
+
+`clients/` holds generated types for the events Synapse accepts and for its API: a Python package (installed as `metabrainz-synapse`, imported as `synapse_events`, one module per tenant) and one TypeScript declaration file. They are built from the spec Synapse produces in code, so they do not depend on what is deployed.
+
+```bash
+make types         # regenerate after changing a schema or the API (needs Go, uv and node)
+make types-check   # fails if clients/ is stale; CI runs it
+```
+
+Depend on a release tag, a branch or a commit:
+
+```
+metabrainz-synapse @ git+https://github.com/metabrainz/synapse.git@<ref>#subdirectory=clients/python
+npm install github:metabrainz/synapse#<ref>
+```
+
+To try a schema change from a consumer before it is released, point at the local checkout:
+
+```bash
+PYTHONPATH=/path/to/synapse/clients/python pytest   # no install needed, the package has no dependencies
+npm install --no-save /path/to/synapse
+```
+
 ## Cleanup job
 
 The cleanup binary handles periodic maintenance. Run it on a daily cron schedule.

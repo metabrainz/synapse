@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+go run ./cmd/openapi -out "$work"
+
+rm -rf clients/python/synapse_events clients/typescript
+mkdir -p clients/python/synapse_events clients/typescript
+touch clients/python/synapse_events/__init__.py clients/python/synapse_events/py.typed
+
+for dir in "$work"/*/; do
+    tenant=$(basename "$dir")
+    uvx --from datamodel-code-generator==0.54.1 --with black==26.10.1 --with isort==8.0.1 datamodel-codegen \
+        --input "$dir/openapi.json" --input-file-type openapi --openapi-scopes schemas \
+        --output-model-type typing.TypedDict --target-python-version 3.11 \
+        --use-title-as-name --no-use-closed-typed-dict --disable-timestamp --formatters black isort \
+        --output "clients/python/synapse_events/$tenant.py"
+done
+
+npx --yes openapi-typescript@7.4.4 "$work/openapi.json" -o clients/typescript/index.d.ts

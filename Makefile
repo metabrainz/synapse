@@ -1,7 +1,7 @@
 .PHONY: all build migrate api relay worker ingest cleanup \
         infra infra-down \
         test-integration test-integration-down \
-        check vet fmt tidy clean
+        check vet fmt tidy clean types types-check
 
 all: tidy fmt vet build test-integration
 
@@ -70,3 +70,9 @@ tidy:
 
 clean:
 	rm -rf bin/
+
+types:
+	scripts/generate-types.sh
+
+types-check: types
+	@test -z "$$(git status --porcelain clients)" || (echo "Run 'make types' and commit clients/:" && git status --short clients && exit 1)
