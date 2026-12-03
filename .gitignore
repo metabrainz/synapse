@@ -30,3 +30,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+clients/python/build/
+clients/python/*.egg-info/
+__pycache__/
