@@ -1,0 +1,13 @@
+{
+  "name": "@metabrainz/synapse-types",
+  "version": "0.1.0",
+  "description": "TypeScript types for the Synapse API and event payloads",
+  "types": "clients/typescript/index.d.ts",
+  "files": [
+    "clients/typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/metabrainz/synapse.git"
+  }
+}
