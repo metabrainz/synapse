@@ -59,7 +59,7 @@ Integration tests spin up Postgres, Redis, and RabbitMQ containers, run all migr
 
 ## Types
 
-`clients/` holds generated types for the events Synapse accepts and for its API: a Python package (installed as `metabrainz-synapse`, imported as `synapse_events`, one module per tenant) and one TypeScript declaration file. They are built from the spec Synapse produces in code, so they do not depend on what is deployed.
+`clients/` holds generated types for the events Synapse accepts and for its API: a Python package (installed as `metabrainz-synapse`, imported as `synapse_events`, one module per tenant) and TypeScript declarations (`import type { listenbrainz } from "@metabrainz/synapse-types"` gives `listenbrainz.FollowEvent`, `listenbrainz.ListenbrainzEvents`, …). They are built from the spec Synapse produces in code, so they do not depend on what is deployed.
 
 ```bash
 make types         # regenerate after changing a schema or the API (needs Go, uv and node)
