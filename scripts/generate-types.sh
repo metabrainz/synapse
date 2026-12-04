@@ -21,7 +21,9 @@ for dir in "$work"/*/; do
         --output "clients/python/synapse_events/$tenant.py"
 done
 
-npx --yes openapi-typescript@7.4.4 "$work/api.json" -o clients/typescript/index.d.ts
+# NODE_PATH lets the script require the packages npm exec installed.
+npm exec --yes --package=openapi-typescript@7.4.4 --package=typescript@5.8.3 -- \
+    sh -c 'NODE_PATH="$(dirname "$(dirname "$(command -v openapi-typescript)")")" node scripts/openapi-typescript.cjs "$1" clients/typescript/index.d.ts' _ "$work/api.json"
 
 for dir in "$work"/*/; do
     tenant=$(basename "$dir")
