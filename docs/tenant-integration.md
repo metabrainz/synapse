@@ -74,7 +74,7 @@ Both scopes are restricted: ask a MetaBrainz admin to grant them to your OAuth c
 | UI | Route |
 |---|---|
 | Badge | `GET /v1/me/tenants/{tenant}/notifications/unread-count` |
-| List | `GET /v1/me/tenants/{tenant}/notifications?limit=25`, then `before_id=<next_cursor>` |
+| List | `GET /v1/me/tenants/{tenant}/notifications?limit=25`, then `before_id=<next_cursor>`; also returns the badge count as `unread_count` |
 | Open one | `POST /v1/me/tenants/{tenant}/notifications/{id}/read` |
 | Mark all read | `POST /v1/me/tenants/{tenant}/notifications/read-all` |
 | Remove | `DELETE /v1/me/tenants/{tenant}/notifications/{id}` |
