@@ -82,3 +82,13 @@ export interface ThanksEvent {
   message?: string;
   recording: Recording;
 }
+
+import type { components } from "./index";
+
+/** An in-app notification whose payload is typed by its event_type. */
+export type Notification = {
+  [K in keyof ListenbrainzEvents]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
+    event_type: K;
+    payload: ListenbrainzEvents[K];
+  };
+}[keyof ListenbrainzEvents];
