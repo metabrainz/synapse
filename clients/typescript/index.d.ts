@@ -383,7 +383,7 @@ export interface components {
              */
             channel_type: "email" | "telegram" | "webhook";
             /** @description Channel-type-specific configuration */
-            config?: Record<string, never>;
+            config?: object;
             /** @description Human-readable label for this channel */
             label?: string;
         };
@@ -458,7 +458,7 @@ export interface components {
             /** @description Client-supplied deduplication key */
             idempotency_key?: string;
             /** @description Event-specific payload, validated against the <tenant>.<event_type> schema */
-            payload?: Record<string, never>;
+            payload?: object;
             /** @description User IDs to deliver this event to */
             recipients: string[] | null;
         };
@@ -525,7 +525,7 @@ export interface components {
              */
             id: number;
             /** @description Event payload exactly as published by the tenant */
-            payload: Record<string, never>;
+            payload: object;
             /**
              * Format: date-time
              * @description When it was marked read; absent while unread
@@ -576,7 +576,7 @@ export interface components {
              */
             channel_type: "email" | "telegram" | "webhook";
             /** @description Channel-type-specific configuration */
-            config: Record<string, never>;
+            config: object;
             /**
              * Format: date-time
              * @description Creation timestamp
