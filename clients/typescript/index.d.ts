@@ -485,6 +485,11 @@ export interface components {
              */
             next_cursor?: number;
             notifications: components["schemas"]["Notification"][] | null;
+            /**
+             * Format: int64
+             * @description Unread notifications in the tenant this list covers, or in every tenant when it covers all; the event_type and unread filters do not change it
+             */
+            unread_count: number;
         };
         Mapping: {
             channel_type: string;

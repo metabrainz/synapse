@@ -42,6 +42,7 @@ type listNotificationsOutput struct {
 	Body struct {
 		Notifications []notifications.Notification `json:"notifications"`
 		NextCursor    *int64                       `json:"next_cursor,omitempty" doc:"Pass as before_id to fetch the next page; absent on the last page"`
+		UnreadCount   int64                        `json:"unread_count" doc:"Unread notifications in the tenant this list covers, or in every tenant when it covers all; the event_type and unread filters do not change it"`
 	}
 }
 
@@ -50,8 +51,13 @@ func (h *meHandler) list(ctx context.Context, p notifications.ListParams) (*list
 	if err != nil {
 		return nil, huma.Error500InternalServerError("list notifications failed")
 	}
+	unread, err := h.notifications.UnreadCount(ctx, p.UserID, p.TenantID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("unread count failed")
+	}
 	out := &listNotificationsOutput{}
 	out.Body.Notifications = items
+	out.Body.UnreadCount = unread
 	if next != 0 {
 		out.Body.NextCursor = &next
 	}
