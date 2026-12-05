@@ -81,7 +81,7 @@ Both scopes are restricted: ask a MetaBrainz admin to grant them to your OAuth c
 
 Your page can call these routes directly if its origin is in `stream_origins`. Responses carry `Access-Control-Allow-Origin` for an allowed origin, 401 and 403 included, so the page can refresh its token or hide the bell. The preflight needs no token and answers `204`, allowing `GET`, `POST`, `PUT`, `PATCH` and `DELETE` with the `Authorization` and `Content-Type` headers, cached for 600 s. Cookies are never allowed. Routes without a tenant in the path, such as `/v1/me/channels`, allow any tenant's origins.
 
-A notification has `id`, `event_type`, `payload`, `created_at`, `expires_at`, and `read_at` once read. In TypeScript, `listenbrainz.Notification` (one per tenant) types `payload` by `event_type`, so a `switch` on `event_type` narrows it. Skip unknown `event_type`s so a new type doesn't break an older frontend.
+A notification has `id`, `event_type`, `payload`, `created_at`, `expires_at`, and `read_at` once read. In TypeScript, `listenbrainz.Notification` (one per tenant) types `payload` by `event_type`, so a `switch` on `event_type` narrows it, and a function generic over `K` in `Notification<K>` can look up a handler per event type without casts. Skip unknown `event_type`s so a new type doesn't break an older frontend.
 
 External channels are opt-in per user: `/v1/me/channels` to link one, `PUT /v1/me/tenants/{tenant}/channels/{channel_type}` to assign it, `PUT /v1/me/tenants/{tenant}/subscriptions/{event_type}/{channel_type}` to subscribe. In-app needs none of this.
 

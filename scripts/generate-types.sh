@@ -35,13 +35,16 @@ for dir in "$work"/*/; do
 
 import type { components } from "./index";
 
-/** An in-app notification whose payload is typed by its event_type. */
-export type Notification = {
-  [K in keyof $events]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
-    event_type: K;
-    payload: $events[K];
+/**
+ * An in-app notification whose payload is typed by its event_type. Narrow it with
+ * K, or pass it to a function generic over K to look up a per-event-type handler.
+ */
+export type Notification<K extends keyof $events = keyof $events> = {
+  [E in K]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
+    event_type: E;
+    payload: $events[E];
   };
-}[keyof $events];
+}[K];
 EOF
     echo "export * as $tenant from \"./$tenant\";" >> clients/typescript/index.d.ts
 done

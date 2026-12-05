@@ -85,10 +85,13 @@ export interface ThanksEvent {
 
 import type { components } from "./index";
 
-/** An in-app notification whose payload is typed by its event_type. */
-export type Notification = {
-  [K in keyof ListenbrainzEvents]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
-    event_type: K;
-    payload: ListenbrainzEvents[K];
+/**
+ * An in-app notification whose payload is typed by its event_type. Narrow it with
+ * K, or pass it to a function generic over K to look up a per-event-type handler.
+ */
+export type Notification<K extends keyof ListenbrainzEvents = keyof ListenbrainzEvents> = {
+  [E in K]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
+    event_type: E;
+    payload: ListenbrainzEvents[E];
   };
-}[keyof ListenbrainzEvents];
+}[K];
