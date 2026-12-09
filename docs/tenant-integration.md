@@ -78,6 +78,7 @@ Both scopes are restricted: ask a MetaBrainz admin to grant them to your OAuth c
 | Open one | `POST /v1/me/tenants/{tenant}/notifications/{id}/read` |
 | Mark all read | `POST /v1/me/tenants/{tenant}/notifications/read-all` |
 | Remove | `DELETE /v1/me/tenants/{tenant}/notifications/{id}` |
+| Remove all | `POST /v1/me/tenants/{tenant}/notifications/dismiss-all` |
 
 Your page can call these routes directly if its origin is in `stream_origins`. Responses carry `Access-Control-Allow-Origin` for an allowed origin, 401 and 403 included, so the page can refresh its token or hide the bell. The preflight needs no token and answers `204`, allowing `GET`, `POST`, `PUT`, `PATCH` and `DELETE` with the `Authorization` and `Content-Type` headers, cached for 600 s. Cookies are never allowed. Routes without a tenant in the path, such as `/v1/me/channels`, allow any tenant's origins.
 

@@ -373,3 +373,38 @@ func TestInAppGlobalRoutes(t *testing.T) {
 		}
 	})
 }
+
+func TestInAppDismissAll(t *testing.T) {
+	e := setup(t)
+	e.stub.grant("tok-alice", "alice")
+	e.stub.grant("tok-bob", "bob")
+	for _, recipients := range [][]string{{"alice"}, {"alice"}, {"bob"}} {
+		r := e.tenantDo("POST", "/v1/events", map[string]any{
+			"recipients": recipients,
+			"event_type": "follow",
+			"payload":    map[string]any{"actor": map[string]any{"username": "carol", "url": "https://listenbrainz.org/user/carol"}},
+		}, e.apiKey)
+		r.Body.Close()
+	}
+
+	r := e.userDo("POST", "/v1/me/tenants/"+testTenantID+"/notifications/dismiss-all", nil, "tok-alice")
+	var out struct {
+		Dismissed int `json:"dismissed"`
+	}
+	decodeJSON(t, r, &out)
+	if out.Dismissed != 2 {
+		t.Fatalf("dismissed: want 2, got %d", out.Dismissed)
+	}
+	if _, page := e.listNotifications("tok-alice", ""); len(page.Notifications) != 0 || page.UnreadCount != 0 {
+		t.Fatalf("alice after dismiss-all: want an empty inbox, got %d items, %d unread", len(page.Notifications), page.UnreadCount)
+	}
+	if got := e.unreadCount("tok-bob"); got != 1 {
+		t.Fatalf("bob's inbox must be untouched: want 1 unread, got %d", got)
+	}
+
+	r = e.userDo("POST", "/v1/me/notifications/dismiss-all", nil, "tok-bob")
+	r.Body.Close()
+	if r.StatusCode != http.StatusForbidden {
+		t.Fatalf("global dismiss-all without the preference: want 403, got %d", r.StatusCode)
+	}
+}
