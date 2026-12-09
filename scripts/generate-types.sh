@@ -17,7 +17,7 @@ for dir in "$work"/*/; do
     uvx --from datamodel-code-generator==0.54.1 --with black==26.10.1 --with isort==8.0.1 datamodel-codegen \
         --input "$dir/openapi.json" --input-file-type openapi --openapi-scopes schemas \
         --output-model-type typing.TypedDict --target-python-version 3.11 \
-        --use-title-as-name --no-use-closed-typed-dict --disable-timestamp --formatters black isort \
+        --use-title-as-name --no-use-closed-typed-dict --disable-timestamp --disable-future-imports --formatters black isort \
         --output "clients/python/synapse_events/$tenant.py"
 done
 
