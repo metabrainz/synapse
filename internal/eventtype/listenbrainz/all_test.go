@@ -8,7 +8,7 @@ import (
 
 // TestAllMatchesSourceFiles enforces the "one .go file = one event" convention:
 // every event source file must have a corresponding entry in All. Counts .go files
-// excluding _test.go and all.go.
+// excluding _test.go, all.go and entities.go.
 func TestAllMatchesSourceFiles(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -20,7 +20,7 @@ func TestAllMatchesSourceFiles(t *testing.T) {
 		if !strings.HasSuffix(name, ".go") {
 			continue
 		}
-		if strings.HasSuffix(name, "_test.go") || name == "all.go" {
+		if strings.HasSuffix(name, "_test.go") || name == "all.go" || name == "entities.go" {
 			continue
 		}
 		eventFiles++

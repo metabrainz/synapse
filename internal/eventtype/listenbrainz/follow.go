@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed follow.json
-var followSchema []byte
+var followJSON []byte
+
+var followSchema = withEntities(followJSON)
 
 type followEvent struct{}
 

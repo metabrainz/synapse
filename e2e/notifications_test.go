@@ -14,7 +14,8 @@ type notificationPage struct {
 		TenantID  string `json:"tenant_id"`
 		EventType string `json:"event_type"`
 	} `json:"notifications"`
-	NextCursor *int64 `json:"next_cursor"`
+	NextCursor  *int64 `json:"next_cursor"`
+	UnreadCount int    `json:"unread_count"`
 }
 
 func (e *env) listNotifications(token, query string) (int, notificationPage) {
@@ -106,6 +107,13 @@ func TestInAppNotifications(t *testing.T) {
 		_, unread := e.listNotifications("tok-alice", "?unread=true")
 		if len(unread.Notifications) != n-1 {
 			t.Fatalf("unread filter: want %d, got %d", n-1, len(unread.Notifications))
+		}
+		if unread.UnreadCount != n-1 {
+			t.Fatalf("list unread_count: want %d, got %d", n-1, unread.UnreadCount)
+		}
+		// The count covers the whole inbox, not just the filtered page.
+		if _, none := e.listNotifications("tok-alice", "?event_type=thanks"); len(none.Notifications) != 0 || none.UnreadCount != n-1 {
+			t.Fatalf("filtered list: want 0 items and unread_count %d, got %d and %d", n-1, len(none.Notifications), none.UnreadCount)
 		}
 	})
 
@@ -303,10 +311,16 @@ func TestInAppGlobalRoutes(t *testing.T) {
 		if tenants[testTenantID] != 2 || tenants["critiquebrainz"] != 1 {
 			t.Fatalf("want 2 from %s and 1 from critiquebrainz, got %v", testTenantID, tenants)
 		}
+		if page.UnreadCount != 3 {
+			t.Fatalf("global list unread_count: want 3, got %d", page.UnreadCount)
+		}
 		r = e.userDo("GET", all+"?tenant_id="+testTenantID, nil, "tok-alice")
 		decodeJSON(t, r, &page)
 		if len(page.Notifications) != 2 {
 			t.Fatalf("tenant_id filter: want only the 2 %s notifications, got %d", testTenantID, len(page.Notifications))
+		}
+		if page.UnreadCount != 2 {
+			t.Fatalf("tenant_id filter unread_count: want 2, got %d", page.UnreadCount)
 		}
 		r = e.userDo("GET", all+"/unread-counts", nil, "tok-alice")
 		var counts struct {
@@ -358,4 +372,39 @@ func TestInAppGlobalRoutes(t *testing.T) {
 			t.Fatalf("want 403, got %d", r.StatusCode)
 		}
 	})
+}
+
+func TestInAppDismissAll(t *testing.T) {
+	e := setup(t)
+	e.stub.grant("tok-alice", "alice")
+	e.stub.grant("tok-bob", "bob")
+	for _, recipients := range [][]string{{"alice"}, {"alice"}, {"bob"}} {
+		r := e.tenantDo("POST", "/v1/events", map[string]any{
+			"recipients": recipients,
+			"event_type": "follow",
+			"payload":    map[string]any{"actor": map[string]any{"username": "carol", "url": "https://listenbrainz.org/user/carol"}},
+		}, e.apiKey)
+		r.Body.Close()
+	}
+
+	r := e.userDo("POST", "/v1/me/tenants/"+testTenantID+"/notifications/dismiss-all", nil, "tok-alice")
+	var out struct {
+		Dismissed int `json:"dismissed"`
+	}
+	decodeJSON(t, r, &out)
+	if out.Dismissed != 2 {
+		t.Fatalf("dismissed: want 2, got %d", out.Dismissed)
+	}
+	if _, page := e.listNotifications("tok-alice", ""); len(page.Notifications) != 0 || page.UnreadCount != 0 {
+		t.Fatalf("alice after dismiss-all: want an empty inbox, got %d items, %d unread", len(page.Notifications), page.UnreadCount)
+	}
+	if got := e.unreadCount("tok-bob"); got != 1 {
+		t.Fatalf("bob's inbox must be untouched: want 1 unread, got %d", got)
+	}
+
+	r = e.userDo("POST", "/v1/me/notifications/dismiss-all", nil, "tok-bob")
+	r.Body.Close()
+	if r.StatusCode != http.StatusForbidden {
+		t.Fatalf("global dismiss-all without the preference: want 403, got %d", r.StatusCode)
+	}
 }

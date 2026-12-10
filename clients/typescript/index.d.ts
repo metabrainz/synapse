@@ -107,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/notifications/dismiss-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss (hide) every in-app notification of every tenant */
+        post: operations["dismiss-all-notifications-all-tenants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/notifications/read-all": {
         parameters: {
             query?: never;
@@ -262,6 +279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/tenants/{tenant_id}/notifications/dismiss-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss (hide) all of the user's in-app notifications for a tenant */
+        post: operations["dismiss-all-notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tenants/{tenant_id}/notifications/read-all": {
         parameters: {
             query?: never;
@@ -383,7 +417,7 @@ export interface components {
              */
             channel_type: "email" | "telegram" | "webhook";
             /** @description Channel-type-specific configuration */
-            config?: Record<string, never>;
+            config?: object;
             /** @description Human-readable label for this channel */
             label?: string;
         };
@@ -415,6 +449,13 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             user_id: string;
+        };
+        DismissAllOutputBody: {
+            /**
+             * Format: int64
+             * @description Number of notifications dismissed
+             */
+            dismissed: number;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -458,7 +499,7 @@ export interface components {
             /** @description Client-supplied deduplication key */
             idempotency_key?: string;
             /** @description Event-specific payload, validated against the <tenant>.<event_type> schema */
-            payload?: Record<string, never>;
+            payload?: object;
             /** @description User IDs to deliver this event to */
             recipients: string[] | null;
         };
@@ -485,6 +526,11 @@ export interface components {
              */
             next_cursor?: number;
             notifications: components["schemas"]["Notification"][] | null;
+            /**
+             * Format: int64
+             * @description Unread notifications in the tenant this list covers, or in every tenant when it covers all; the event_type and unread filters do not change it
+             */
+            unread_count: number;
         };
         Mapping: {
             channel_type: string;
@@ -525,7 +571,7 @@ export interface components {
              */
             id: number;
             /** @description Event payload exactly as published by the tenant */
-            payload: Record<string, never>;
+            payload: object;
             /**
              * Format: date-time
              * @description When it was marked read; absent while unread
@@ -576,7 +622,7 @@ export interface components {
              */
             channel_type: "email" | "telegram" | "webhook";
             /** @description Channel-type-specific configuration */
-            config: Record<string, never>;
+            config: object;
             /**
              * Format: date-time
              * @description Creation timestamp
@@ -817,6 +863,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListNotificationsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "dismiss-all-notifications-all-tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissAllOutputBody"];
                 };
             };
             /** @description Error */
@@ -1170,6 +1245,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListNotificationsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "dismiss-all-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant ID */
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissAllOutputBody"];
                 };
             };
             /** @description Error */

@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed notification.json
-var notificationSchema []byte
+var notificationJSON []byte
+
+var notificationSchema = withEntities(notificationJSON)
 
 type notificationEvent struct{}
 

@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ListenEvent",
   "type": "object",
   "required": [
@@ -15,29 +15,11 @@
       "$ref": "#/$defs/listen_meta"
     },
     "recording": {
-      "$ref": "#/$defs/recording"
+      "$ref": "#/$defs/listened_recording"
     }
   },
   "additionalProperties": false,
   "$defs": {
-    "actor": {
-      "title": "Actor",
-      "type": "object",
-      "required": [
-        "username",
-        "url"
-      ],
-      "properties": {
-        "username": {
-          "type": "string",
-          "minLength": 1
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
     "listen_meta": {
       "title": "ListenMeta",
       "type": "object",
@@ -60,34 +42,6 @@
         "duration_ms": {
           "type": "integer",
           "minimum": 0
-        }
-      },
-      "additionalProperties": false
-    },
-    "recording": {
-      "title": "ListenRecording",
-      "type": "object",
-      "required": [
-        "track_name",
-        "artist_name"
-      ],
-      "properties": {
-        "mbid": {
-          "type": "string"
-        },
-        "track_name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "artist_name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "release_name": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
         }
       },
       "additionalProperties": false

@@ -197,8 +197,17 @@ func (r *Repo) Dismiss(ctx context.Context, userID, tenantID string, id int64) (
 
 // MarkAllRead returns the number of newly read notifications per tenant.
 func (r *Repo) MarkAllRead(ctx context.Context, userID, tenantID string) (map[string]int64, error) {
+	return r.updateAll(ctx, `read_at = now()`, `n.read_at IS NULL AND `, userID, tenantID)
+}
+
+// DismissAll returns the number of dismissed notifications per tenant.
+func (r *Repo) DismissAll(ctx context.Context, userID, tenantID string) (map[string]int64, error) {
+	return r.updateAll(ctx, `dismissed_at = now()`, ``, userID, tenantID)
+}
+
+func (r *Repo) updateAll(ctx context.Context, set, filter, userID, tenantID string) (map[string]int64, error) {
 	where, args := inboxWhere(userID, tenantID)
-	rows, err := r.pool.Query(ctx, `UPDATE notifications n SET read_at = now() WHERE n.read_at IS NULL AND `+where+` RETURNING n.tenant_id`, args...)
+	rows, err := r.pool.Query(ctx, `UPDATE notifications n SET `+set+` WHERE `+filter+where+` RETURNING n.tenant_id`, args...)
 	if err != nil {
 		return nil, err
 	}

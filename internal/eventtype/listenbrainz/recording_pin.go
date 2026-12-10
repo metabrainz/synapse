@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed recording_pin.json
-var recordingPinSchema []byte
+var recordingPinJSON []byte
+
+var recordingPinSchema = withEntities(recordingPinJSON)
 
 type recordingPinEvent struct{}
 
@@ -18,7 +20,7 @@ func (recordingPinEvent) AllowedChannels() []string {
 func (recordingPinEvent) SchemaVersion() string { return "1" }
 func (recordingPinEvent) Schema() []byte        { return recordingPinSchema }
 func (recordingPinEvent) Telegram() string {
-	return `📌 {{str .Payload "actor" "username"}} pinned {{str .Payload "recording" "track_name"}} by {{str .Payload "recording" "artist_name"}}{{with str .Payload "message"}}
+	return `📌 {{str .Payload "actor" "username"}} pinned {{str .Payload "recording" "name"}} by {{str .Payload "recording" "artist_name"}}{{with str .Payload "message"}}
 
 "{{.}}"{{end}}`
 }

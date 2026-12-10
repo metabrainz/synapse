@@ -293,7 +293,8 @@ func testListenPayload() map[string]any {
 			"listened_at": time.Now().Unix(),
 		},
 		"recording": map[string]any{
-			"track_name":  "Test Track",
+			"type":        "recording",
+			"name":        "Test Track",
 			"artist_name": "Test Artist",
 		},
 	}

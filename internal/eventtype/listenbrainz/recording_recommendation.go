@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed recording_recommendation.json
-var recordingRecommendationSchema []byte
+var recordingRecommendationJSON []byte
+
+var recordingRecommendationSchema = withEntities(recordingRecommendationJSON)
 
 type recordingRecommendationEvent struct{}
 
@@ -18,7 +20,7 @@ func (recordingRecommendationEvent) AllowedChannels() []string {
 func (recordingRecommendationEvent) SchemaVersion() string { return "1" }
 func (recordingRecommendationEvent) Schema() []byte        { return recordingRecommendationSchema }
 func (recordingRecommendationEvent) Telegram() string {
-	return `🎵 {{str .Payload "actor" "username"}} recommended {{str .Payload "recording" "track_name"}} by {{str .Payload "recording" "artist_name"}}`
+	return `🎵 {{str .Payload "actor" "username"}} recommended {{str .Payload "recording" "name"}} by {{str .Payload "recording" "artist_name"}}`
 }
 
 var RecordingRecommendation = recordingRecommendationEvent{}

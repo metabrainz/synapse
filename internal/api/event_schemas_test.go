@@ -32,10 +32,16 @@ func TestEventSchemasMatchValidation(t *testing.T) {
 		`{"actor": {"username": "user-a", "url": "https://listenbrainz.org/user/user-a"}}`,
 		`{"actor": {"username": "user-a", "url": "u"}, "message": "hi"}`,
 		`{"actor": {"username": "", "url": "u"}, "message": "hi"}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "name": "t", "artist_name": "a"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "mbid": "8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43", "name": "t", "artist_name": "a", "album_art_url": "x"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "name": "t", "artist_name": "a", "extra": 1}}`,
 		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a"}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a", "album_art_url": "x"}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a", "extra": 1}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"id": "1", "name": "n", "type": "review", "url": "u"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "mbid": "8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43", "name": "n"}, "review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "name": "n"}, "review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "mbid": "not-a-uuid", "name": "n"}, "review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a", "rating": 3}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "mbid": "8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43", "name": "n"}, "review": {"id": "abc", "rating": 9}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "recording", "mbid": "8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43", "name": "t", "artist_name": "a"}, "review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "recording", "name": "t", "artist_name": "a"}, "review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a"}}`,
 	}
 	checked := 0
 	reg.RangeEvents(func(tenantID string, event eventspec.EventType) {

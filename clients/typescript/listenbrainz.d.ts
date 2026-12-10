@@ -5,6 +5,40 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+/**
+ * What was reviewed
+ */
+export type Entity = Recording | ReleaseGroup | Release | Artist;
+export type Recording = ListenedRecording & {
+  mbid: string;
+};
+/**
+ * A recording from a listen, which may not be matched to MusicBrainz yet.
+ */
+export type ListenedRecording = EntityFields & {
+  album_art_url?: string;
+  artist_name: string;
+  release_name?: string;
+  type: "recording";
+};
+export type UUID = string;
+export type ReleaseGroup = EntityFields & {
+  album_art_url?: string;
+  artist_name?: string;
+  mbid: string;
+  type: "release_group";
+};
+export type Release = EntityFields & {
+  album_art_url?: string;
+  artist_name?: string;
+  mbid: string;
+  type: "release";
+};
+export type Artist = EntityFields & {
+  mbid: string;
+  type: "artist";
+};
+
 export interface ListenbrainzEvents {
   cb_review: CritiqueBrainzReviewEvent;
   follow: FollowEvent;
@@ -18,16 +52,32 @@ export interface ListenbrainzEvents {
 export interface CritiqueBrainzReviewEvent {
   actor: Actor;
   entity: Entity;
+  review: Review;
 }
+/**
+ * The ListenBrainz user who did it.
+ */
 export interface Actor {
   url: string;
   username: string;
 }
-export interface Entity {
-  id: string;
+/**
+ * What every MusicBrainz entity has; mbid is its MusicBrainz ID.
+ */
+export interface EntityFields {
+  mbid?: UUID;
   name: string;
-  type: "review";
-  url: string;
+  /**
+   * The entity's ListenBrainz page
+   */
+  url?: string;
+}
+/**
+ * The review on CritiqueBrainz, at https://critiquebrainz.org/review/<id>.
+ */
+export interface Review {
+  id: UUID;
+  rating?: number;
 }
 export interface FollowEvent {
   actor: Actor;
@@ -35,7 +85,7 @@ export interface FollowEvent {
 export interface ListenEvent {
   actor: Actor;
   listen: ListenMeta;
-  recording: ListenRecording;
+  recording: ListenedRecording;
 }
 export interface ListenMeta {
   duration_ms?: number;
@@ -44,13 +94,6 @@ export interface ListenMeta {
   recording_msid?: string;
   submission_client?: string;
 }
-export interface ListenRecording {
-  artist_name: string;
-  mbid?: string;
-  release_name?: string;
-  track_name: string;
-  url?: string;
-}
 export interface NotificationEvent {
   actor: Actor;
   message: string;
@@ -58,27 +101,32 @@ export interface NotificationEvent {
 export interface PersonalRecordingRecommendationEvent {
   actor: Actor;
   message?: string;
-  recording: Recording;
-}
-export interface Recording {
-  album_art_url?: string;
-  artist_name: string;
-  mbid?: string;
-  release_name?: string;
-  track_name: string;
-  url?: string;
+  recording: ListenedRecording;
 }
 export interface RecordingPinEvent {
   actor: Actor;
   message?: string;
-  recording: Recording;
+  recording: ListenedRecording;
 }
 export interface RecordingRecommendationEvent {
   actor: Actor;
-  recording: Recording;
+  recording: ListenedRecording;
 }
 export interface ThanksEvent {
   actor: Actor;
   message?: string;
-  recording: Recording;
+  recording: ListenedRecording;
 }
+
+import type { components } from "./index";
+
+/**
+ * An in-app notification whose payload is typed by its event_type. Narrow it with
+ * K, or pass it to a function generic over K to look up a per-event-type handler.
+ */
+export type Notification<K extends keyof ListenbrainzEvents = keyof ListenbrainzEvents> = {
+  [E in K]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
+    event_type: E;
+    payload: ListenbrainzEvents[E];
+  };
+}[K];

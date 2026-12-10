@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Shared by every listenbrainz event. An event refers to these as #/$defs/<name>; withEntities adds them to its schema.",
+  "$defs": {
+    "uuid": {
+      "title": "UUID",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "actor": {
+      "title": "Actor",
+      "description": "The ListenBrainz user who did it.",
+      "type": "object",
+      "required": ["username", "url"],
+      "properties": {
+        "username": { "type": "string", "minLength": 1 },
+        "url": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "entity_fields": {
+      "title": "EntityFields",
+      "description": "What every MusicBrainz entity has; mbid is its MusicBrainz ID.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "mbid": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1 },
+        "url": { "description": "The entity's ListenBrainz page", "type": "string" }
+      }
+    },
+    "listened_recording": {
+      "title": "ListenedRecording",
+      "description": "A recording from a listen, which may not be matched to MusicBrainz yet.",
+      "allOf": [
+        { "$ref": "#/$defs/entity_fields" },
+        {
+          "type": "object",
+          "required": ["type", "artist_name"],
+          "properties": {
+            "type": { "const": "recording" },
+            "artist_name": { "type": "string", "minLength": 1 },
+            "release_name": { "type": "string" },
+            "album_art_url": { "type": "string" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "recording": {
+      "title": "Recording",
+      "allOf": [
+        { "$ref": "#/$defs/listened_recording" },
+        { "type": "object", "required": ["mbid"], "properties": { "mbid": { "type": "string" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "release_group": {
+      "title": "ReleaseGroup",
+      "allOf": [
+        { "$ref": "#/$defs/entity_fields" },
+        {
+          "type": "object",
+          "required": ["type", "mbid"],
+          "properties": {
+            "type": { "const": "release_group" },
+            "mbid": { "type": "string" },
+            "artist_name": { "type": "string" },
+            "album_art_url": { "type": "string" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "release": {
+      "title": "Release",
+      "allOf": [
+        { "$ref": "#/$defs/entity_fields" },
+        {
+          "type": "object",
+          "required": ["type", "mbid"],
+          "properties": {
+            "type": { "const": "release" },
+            "mbid": { "type": "string" },
+            "artist_name": { "type": "string" },
+            "album_art_url": { "type": "string" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "artist": {
+      "title": "Artist",
+      "allOf": [
+        { "$ref": "#/$defs/entity_fields" },
+        {
+          "type": "object",
+          "required": ["type", "mbid"],
+          "properties": {
+            "type": { "const": "artist" },
+            "mbid": { "type": "string" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "entity": {
+      "title": "Entity",
+      "description": "Any MusicBrainz entity, told apart by its type.",
+      "oneOf": [
+        { "$ref": "#/$defs/recording" },
+        { "$ref": "#/$defs/release_group" },
+        { "$ref": "#/$defs/release" },
+        { "$ref": "#/$defs/artist" }
+      ]
+    }
+  }
+}

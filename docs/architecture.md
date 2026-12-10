@@ -263,19 +263,21 @@ Responses return `read_at` (absent while unread); there is no separate `is_read`
 
 | Route | Purpose |
 |---|---|
-| `GET /v1/me/tenants/{tenant}/notifications` | Newest first. `limit` (1–100, default 25), `before_id` cursor (use `next_cursor`), `event_type`, `unread=true` |
+| `GET /v1/me/tenants/{tenant}/notifications` | Newest first. `limit` (1–100, default 25), `before_id` cursor (use `next_cursor`), `event_type`, `unread=true`. Also returns the tenant's `unread_count`, which the filters do not change |
 | `GET .../notifications/unread-count` | Badge count |
 | `POST .../notifications/{id}/read` | Mark one read (idempotent, keeps the original `read_at`) |
 | `POST .../notifications/read-all` | Mark all of the tenant's unread notifications read |
+| `POST .../notifications/dismiss-all` | Dismiss all of the tenant's notifications (permanent) |
 | `DELETE .../notifications/{id}` | Dismiss (permanent) |
 
 **Global routes** span every tenant and return 403 unless the user's `cross_tenant_notifications` preference is on:
 
 | Route | Purpose |
 |---|---|
-| `GET /v1/me/notifications` | Newest first across tenants; optional `tenant_id`, `unread`, `limit`, `before_id` |
+| `GET /v1/me/notifications` | Newest first across tenants; optional `tenant_id`, `unread`, `limit`, `before_id`. `unread_count` covers every tenant, or only `tenant_id` when given |
 | `GET /v1/me/notifications/unread-counts` | `count` and a per-tenant `by_tenant` breakdown |
 | `POST /v1/me/notifications/read-all` | Mark every tenant's unread notifications read |
+| `POST /v1/me/notifications/dismiss-all` | Dismiss every tenant's notifications (permanent) |
 | `POST /v1/me/notifications/{id}/read`, `DELETE /v1/me/notifications/{id}` | Read or dismiss any of the user's notifications |
 
 A notification id that belongs to another user, is dismissed or has expired returns 404 on every route. The tenant routes ignore the preference and never touch another tenant's rows.

@@ -213,6 +213,15 @@ func registerRoutes(
 	}, me.markAllRead)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "dismiss-all-notifications",
+		Method:      http.MethodPost,
+		Path:        "/v1/me/tenants/{tenant_id}/notifications/dismiss-all",
+		Summary:     "Dismiss (hide) all of the user's in-app notifications for a tenant",
+		Tags:        []string{"notifications"},
+		Security:    surfaceBInbox,
+	}, me.dismissAllNotifications)
+
+	huma.Register(api, huma.Operation{
 		OperationID:   "mark-notification-read",
 		Method:        http.MethodPost,
 		Path:          "/v1/me/tenants/{tenant_id}/notifications/{id}/read",
@@ -259,6 +268,15 @@ func registerRoutes(
 		Tags:        []string{"notifications"},
 		Security:    surfaceBInbox,
 	}, me.markAllReadAllTenants)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "dismiss-all-notifications-all-tenants",
+		Method:      http.MethodPost,
+		Path:        "/v1/me/notifications/dismiss-all",
+		Summary:     "Dismiss (hide) every in-app notification of every tenant",
+		Tags:        []string{"notifications"},
+		Security:    surfaceBInbox,
+	}, me.dismissAllAllTenants)
 
 	huma.Register(api, huma.Operation{
 		OperationID:   "mark-notification-read-any-tenant",

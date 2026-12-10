@@ -42,6 +42,7 @@ type listNotificationsOutput struct {
 	Body struct {
 		Notifications []notifications.Notification `json:"notifications"`
 		NextCursor    *int64                       `json:"next_cursor,omitempty" doc:"Pass as before_id to fetch the next page; absent on the last page"`
+		UnreadCount   int64                        `json:"unread_count" doc:"Unread notifications in the tenant this list covers, or in every tenant when it covers all; the event_type and unread filters do not change it"`
 	}
 }
 
@@ -50,8 +51,13 @@ func (h *meHandler) list(ctx context.Context, p notifications.ListParams) (*list
 	if err != nil {
 		return nil, huma.Error500InternalServerError("list notifications failed")
 	}
+	unread, err := h.notifications.UnreadCount(ctx, p.UserID, p.TenantID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("unread count failed")
+	}
 	out := &listNotificationsOutput{}
 	out.Body.Notifications = items
+	out.Body.UnreadCount = unread
 	if next != 0 {
 		out.Body.NextCursor = &next
 	}
@@ -64,16 +70,48 @@ type markAllReadOutput struct {
 	}
 }
 
-func (h *meHandler) readAll(ctx context.Context, userID, tenantID string) (*markAllReadOutput, error) {
-	byTenant, err := h.notifications.MarkAllRead(ctx, userID, tenantID)
-	if err != nil {
-		return nil, huma.Error500InternalServerError("mark all read failed")
+type dismissAllOutput struct {
+	Body struct {
+		Dismissed int64 `json:"dismissed" doc:"Number of notifications dismissed"`
 	}
-	out := &markAllReadOutput{}
+}
+
+// updateAll applies a bulk change and returns how many notifications it changed.
+func (h *meHandler) updateAll(
+	ctx context.Context,
+	userID, tenantID string,
+	op func(ctx context.Context, userID, tenantID string) (map[string]int64, error),
+	failMsg string,
+) (int64, error) {
+	byTenant, err := op(ctx, userID, tenantID)
+	if err != nil {
+		return 0, huma.Error500InternalServerError(failMsg)
+	}
+	var total int64
 	for tenant, n := range byTenant {
-		out.Body.Updated += n
+		total += n
 		h.live.Publish(ctx, userID, live.Nudge{Kind: live.KindChanged, Tenant: tenant})
 	}
+	return total, nil
+}
+
+func (h *meHandler) readAll(ctx context.Context, userID, tenantID string) (*markAllReadOutput, error) {
+	n, err := h.updateAll(ctx, userID, tenantID, h.notifications.MarkAllRead, "mark all read failed")
+	if err != nil {
+		return nil, err
+	}
+	out := &markAllReadOutput{}
+	out.Body.Updated = n
+	return out, nil
+}
+
+func (h *meHandler) dismissAll(ctx context.Context, userID, tenantID string) (*dismissAllOutput, error) {
+	n, err := h.updateAll(ctx, userID, tenantID, h.notifications.DismissAll, "dismiss all failed")
+	if err != nil {
+		return nil, err
+	}
+	out := &dismissAllOutput{}
+	out.Body.Dismissed = n
 	return out, nil
 }
 
@@ -159,6 +197,16 @@ func (h *meHandler) markAllRead(ctx context.Context, input *tenantPathInput) (*m
 		return nil, err
 	}
 	return h.readAll(ctx, uid, input.TenantID)
+}
+
+// POST /v1/me/tenants/{tenant_id}/notifications/dismiss-all
+
+func (h *meHandler) dismissAllNotifications(ctx context.Context, input *tenantPathInput) (*dismissAllOutput, error) {
+	uid, err := h.resolveTenant(ctx, input.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	return h.dismissAll(ctx, uid, input.TenantID)
 }
 
 // POST   /v1/me/tenants/{tenant_id}/notifications/{id}/read
@@ -247,6 +295,16 @@ func (h *meHandler) markAllReadAllTenants(ctx context.Context, _ *struct{}) (*ma
 		return nil, err
 	}
 	return h.readAll(ctx, uid, "")
+}
+
+// POST /v1/me/notifications/dismiss-all
+
+func (h *meHandler) dismissAllAllTenants(ctx context.Context, _ *struct{}) (*dismissAllOutput, error) {
+	uid, err := h.requireCrossTenant(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return h.dismissAll(ctx, uid, "")
 }
 
 // POST   /v1/me/notifications/{id}/read
