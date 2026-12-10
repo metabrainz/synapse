@@ -32,10 +32,14 @@ func TestEventSchemasMatchValidation(t *testing.T) {
 		`{"actor": {"username": "user-a", "url": "https://listenbrainz.org/user/user-a"}}`,
 		`{"actor": {"username": "user-a", "url": "u"}, "message": "hi"}`,
 		`{"actor": {"username": "", "url": "u"}, "message": "hi"}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "name": "t", "artist_name": "a"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "mbid": "m", "name": "t", "artist_name": "a", "album_art_url": "x"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"type": "recording", "name": "t", "artist_name": "a", "extra": 1}}`,
 		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a"}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a", "album_art_url": "x"}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "recording": {"track_name": "t", "artist_name": "a", "extra": 1}}`,
-		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"id": "1", "name": "n", "type": "review", "url": "u"}}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "mbid": "m", "name": "n"}, "review_url": "u"}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "artist", "name": "n"}, "review_url": "u"}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "recording", "mbid": "m", "name": "t", "artist_name": "a"}, "review_url": "u"}`,
+		`{"actor": {"username": "user-a", "url": "u"}, "entity": {"type": "recording", "name": "t", "artist_name": "a"}, "review_url": "u"}`,
 	}
 	checked := 0
 	reg.RangeEvents(func(tenantID string, event eventspec.EventType) {

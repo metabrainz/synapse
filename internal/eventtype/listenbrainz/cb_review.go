@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed cb_review.json
-var cbReviewSchema []byte
+var cbReviewJSON []byte
+
+var cbReviewSchema = withEntities(cbReviewJSON)
 
 type cbReviewEvent struct{}
 

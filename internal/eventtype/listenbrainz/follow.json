@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "FollowEvent",
   "type": "object",
   "required": [
@@ -10,25 +10,5 @@
       "$ref": "#/$defs/actor"
     }
   },
-  "additionalProperties": false,
-  "$defs": {
-    "actor": {
-      "title": "Actor",
-      "type": "object",
-      "required": [
-        "username",
-        "url"
-      ],
-      "properties": {
-        "username": {
-          "type": "string",
-          "minLength": 1
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    }
-  }
+  "additionalProperties": false
 }

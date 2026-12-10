@@ -6,6 +6,7 @@ type View struct {
 	Actor     Actor      `json:"actor"`
 	Recording *Recording `json:"recording,omitempty"`
 	Entity    *Entity    `json:"entity,omitempty"`
+	ReviewURL string     `json:"review_url,omitempty"`
 	Message   string     `json:"message,omitempty"`
 }
 
@@ -16,18 +17,19 @@ type Actor struct {
 
 type Recording struct {
 	MBID        string `json:"mbid,omitempty"`
-	TrackName   string `json:"track_name"`
+	Name        string `json:"name"`
 	ArtistName  string `json:"artist_name"`
 	ReleaseName string `json:"release_name,omitempty"`
 	URL         string `json:"url,omitempty"`
 	AlbumArtURL string `json:"album_art_url,omitempty"`
 }
 
+// Entity is any MusicBrainz entity, e.g. what a review is about.
 type Entity struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
 	Type string `json:"type"`
-	URL  string `json:"url"`
+	MBID string `json:"mbid,omitempty"`
+	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
 }
 
 // Extract unmarshals a schema-validated payload into a View.

@@ -23,7 +23,7 @@ func TestRender_KnownEvent(t *testing.T) {
 		Payload: json.RawMessage(`{
 			"actor":     { "username": "anshgoyal", "url": "https://listenbrainz.org/user/anshgoyal" },
 			"listen":    { "listened_at": 1234567890 },
-			"recording": { "track_name": "Bohemian Rhapsody", "artist_name": "Queen" }
+			"recording": { "type": "recording", "name": "Bohemian Rhapsody", "artist_name": "Queen" }
 		}`),
 	}
 	want := "🎵 anshgoyal listened to Bohemian Rhapsody by Queen"

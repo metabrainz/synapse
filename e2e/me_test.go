@@ -329,7 +329,7 @@ func TestMeFullFlow(t *testing.T) {
 		"payload": map[string]any{
 			"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
 			"listen":    map[string]any{"listened_at": 1779613826},
-			"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+			"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 		},
 	}, apiKey)
 	defer evResp.Body.Close()

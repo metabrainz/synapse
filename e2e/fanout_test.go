@@ -58,7 +58,7 @@ func TestThreeGateFanout(t *testing.T) {
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
 				"listen":    map[string]any{"listened_at": 1779613826},
-				"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
 		if resp.StatusCode != http.StatusAccepted {
@@ -96,7 +96,7 @@ func TestThreeGateFanout(t *testing.T) {
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
 				"listen":    map[string]any{"listened_at": 1779613826},
-				"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
 		time.Sleep(100 * time.Millisecond)
@@ -131,7 +131,7 @@ func TestThreeGateFanout(t *testing.T) {
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
 				"listen":    map[string]any{"listened_at": 1779613826},
-				"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
 		time.Sleep(100 * time.Millisecond)
@@ -150,7 +150,7 @@ func TestSchemaValidation(t *testing.T) {
 	validPayload := map[string]any{
 		"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
 		"listen":    map[string]any{"listened_at": 1779613826},
-		"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+		"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 	}
 
 	t.Run("valid listen payload — 202", func(t *testing.T) {
@@ -172,7 +172,7 @@ func TestSchemaValidation(t *testing.T) {
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "u", "url": "https://listenbrainz.org/user/u"},
 				"listen":    map[string]any{},
-				"recording": map[string]any{"track_name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
+				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
 		defer resp.Body.Close()
@@ -181,7 +181,7 @@ func TestSchemaValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("missing recording.track_name — 400", func(t *testing.T) {
+	t.Run("missing recording.name — 400", func(t *testing.T) {
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
 			"recipients": []string{"1"},
 			"event_type": "listen",
@@ -193,7 +193,7 @@ func TestSchemaValidation(t *testing.T) {
 		}, apiKey)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("expected 400 for missing recording.track_name, got %d", resp.StatusCode)
+			t.Fatalf("expected 400 for missing recording.name, got %d", resp.StatusCode)
 		}
 	})
 
@@ -224,7 +224,8 @@ func TestSchemaValidation(t *testing.T) {
 					"submission_client": "listenbrainz-player",
 				},
 				"recording": map[string]any{
-					"track_name":   "Dope Shope",
+					"type":         "recording",
+					"name":         "Dope Shope",
 					"artist_name":  "Yo Yo Honey Singh, Deep Money",
 					"release_name": "International Villager",
 				},

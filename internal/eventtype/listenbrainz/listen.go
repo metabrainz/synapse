@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed listen.json
-var listenSchema []byte
+var listenJSON []byte
+
+var listenSchema = withEntities(listenJSON)
 
 type listenEvent struct{}
 
@@ -18,7 +20,7 @@ func (listenEvent) AllowedChannels() []string {
 func (listenEvent) SchemaVersion() string { return "1" }
 func (listenEvent) Schema() []byte        { return listenSchema }
 func (listenEvent) Telegram() string {
-	return `🎵 {{str .Payload "actor" "username"}} listened to {{str .Payload "recording" "track_name"}} by {{str .Payload "recording" "artist_name"}}`
+	return `🎵 {{str .Payload "actor" "username"}} listened to {{str .Payload "recording" "name"}} by {{str .Payload "recording" "artist_name"}}`
 }
 
 var Listen = listenEvent{}

@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed personal_recording_recommendation.json
-var personalRecordingRecommendationSchema []byte
+var personalRecordingRecommendationJSON []byte
+
+var personalRecordingRecommendationSchema = withEntities(personalRecordingRecommendationJSON)
 
 type personalRecordingRecommendationEvent struct{}
 
@@ -22,7 +24,7 @@ func (personalRecordingRecommendationEvent) Schema() []byte {
 	return personalRecordingRecommendationSchema
 }
 func (personalRecordingRecommendationEvent) Telegram() string {
-	return `💌 {{str .Payload "actor" "username"}} recommended {{str .Payload "recording" "track_name"}} by {{str .Payload "recording" "artist_name"}} to you{{with str .Payload "message"}}
+	return `💌 {{str .Payload "actor" "username"}} recommended {{str .Payload "recording" "name"}} by {{str .Payload "recording" "artist_name"}} to you{{with str .Payload "message"}}
 
 "{{.}}"{{end}}`
 }

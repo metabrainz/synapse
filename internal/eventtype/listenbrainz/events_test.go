@@ -66,27 +66,27 @@ func TestEvents(t *testing.T) {
 	}{
 		{
 			et:         Listen,
-			good:       `{"actor":{"username":"anshgoyal","url":"https://listenbrainz.org/user/anshgoyal"},"listen":{"listened_at":1234567890},"recording":{"track_name":"Bohemian Rhapsody","artist_name":"Queen"}}`,
+			good:       `{"actor":{"username":"anshgoyal","url":"https://listenbrainz.org/user/anshgoyal"},"listen":{"listened_at":1234567890},"recording":{"type":"recording","name":"Bohemian Rhapsody","artist_name":"Queen"}}`,
 			wantRender: "🎵 anshgoyal listened to Bohemian Rhapsody by Queen",
 		},
 		{
 			et:         RecordingRecommendation,
-			good:       `{"actor":{"username":"recommender","url":"https://listenbrainz.org/user/recommender"},"recording":{"track_name":"Paranoid Android","artist_name":"Radiohead"}}`,
+			good:       `{"actor":{"username":"recommender","url":"https://listenbrainz.org/user/recommender"},"recording":{"type":"recording","name":"Paranoid Android","artist_name":"Radiohead"}}`,
 			wantRender: "🎵 recommender recommended Paranoid Android by Radiohead",
 		},
 		{
 			et:         PersonalRecordingRecommendation,
-			good:       `{"actor":{"username":"sender","url":"https://listenbrainz.org/user/sender"},"recording":{"track_name":"Exit Music","artist_name":"Radiohead"},"message":"you have to hear this"}`,
+			good:       `{"actor":{"username":"sender","url":"https://listenbrainz.org/user/sender"},"recording":{"type":"recording","name":"Exit Music","artist_name":"Radiohead"},"message":"you have to hear this"}`,
 			wantRender: "💌 sender recommended Exit Music by Radiohead to you\n\n\"you have to hear this\"",
 		},
 		{
 			et:         RecordingPin,
-			good:       `{"actor":{"username":"pinner","url":"https://listenbrainz.org/user/pinner"},"recording":{"track_name":"Karma Police","artist_name":"Radiohead"},"message":"on repeat"}`,
+			good:       `{"actor":{"username":"pinner","url":"https://listenbrainz.org/user/pinner"},"recording":{"type":"recording","name":"Karma Police","artist_name":"Radiohead"},"message":"on repeat"}`,
 			wantRender: "📌 pinner pinned Karma Police by Radiohead\n\n\"on repeat\"",
 		},
 		{
 			et:         Thanks,
-			good:       `{"actor":{"username":"grateful","url":"https://listenbrainz.org/user/grateful"},"recording":{"track_name":"No Surprises","artist_name":"Radiohead"},"message":"thank you"}`,
+			good:       `{"actor":{"username":"grateful","url":"https://listenbrainz.org/user/grateful"},"recording":{"type":"recording","name":"No Surprises","artist_name":"Radiohead"},"message":"thank you"}`,
 			wantRender: "🙏 grateful thanked you for recommending No Surprises by Radiohead\n\n\"thank you\"",
 		},
 		{
@@ -101,7 +101,7 @@ func TestEvents(t *testing.T) {
 		},
 		{
 			et:         CbReview,
-			good:       `{"actor":{"username":"critic","url":"https://listenbrainz.org/user/critic"},"entity":{"id":"abc","name":"OK Computer","type":"review","url":"https://critiquebrainz.org/review/abc"}}`,
+			good:       `{"actor":{"username":"critic","url":"https://listenbrainz.org/user/critic"},"entity":{"type":"release_group","mbid":"b1392450-e666-3926-a536-22c65f834433","name":"OK Computer"},"review_url":"https://critiquebrainz.org/review/abc"}`,
 			wantRender: "📝 critic reviewed OK Computer",
 		},
 	}
@@ -144,7 +144,7 @@ func TestEvents(t *testing.T) {
 // absent — the trailing quote block must be omitted.
 func TestPersonalRecommendationNoMessage(t *testing.T) {
 	got := mustRender(t, PersonalRecordingRecommendation.Telegram(),
-		`{"actor":{"username":"sender","url":"https://listenbrainz.org/user/sender"},"recording":{"track_name":"Exit Music","artist_name":"Radiohead"}}`)
+		`{"actor":{"username":"sender","url":"https://listenbrainz.org/user/sender"},"recording":{"type":"recording","name":"Exit Music","artist_name":"Radiohead"}}`)
 	want := "💌 sender recommended Exit Music by Radiohead to you"
 	if got != want {
 		t.Errorf("render = %q, want %q", got, want)
@@ -153,7 +153,7 @@ func TestPersonalRecommendationNoMessage(t *testing.T) {
 
 func TestRecordingPinNoMessage(t *testing.T) {
 	got := mustRender(t, RecordingPin.Telegram(),
-		`{"actor":{"username":"pinner","url":"https://listenbrainz.org/user/pinner"},"recording":{"track_name":"Karma Police","artist_name":"Radiohead"}}`)
+		`{"actor":{"username":"pinner","url":"https://listenbrainz.org/user/pinner"},"recording":{"type":"recording","name":"Karma Police","artist_name":"Radiohead"}}`)
 	want := "📌 pinner pinned Karma Police by Radiohead"
 	if got != want {
 		t.Errorf("render = %q, want %q", got, want)
@@ -162,9 +162,58 @@ func TestRecordingPinNoMessage(t *testing.T) {
 
 func TestThanksNoMessage(t *testing.T) {
 	got := mustRender(t, Thanks.Telegram(),
-		`{"actor":{"username":"grateful","url":"https://listenbrainz.org/user/grateful"},"recording":{"track_name":"No Surprises","artist_name":"Radiohead"}}`)
+		`{"actor":{"username":"grateful","url":"https://listenbrainz.org/user/grateful"},"recording":{"type":"recording","name":"No Surprises","artist_name":"Radiohead"}}`)
 	want := "🙏 grateful thanked you for recommending No Surprises by Radiohead"
 	if got != want {
 		t.Errorf("render = %q, want %q", got, want)
+	}
+}
+
+// Entities are shared: every one needs a type and a name, every one but a
+// listened recording needs an MBID, and each type takes only its own fields.
+func TestSharedEntities(t *testing.T) {
+	review := compile(t, CbReview)
+	pin := compile(t, RecordingPin)
+	const actor = `{"actor":{"username":"u","url":"u"},`
+	entity := func(e string) string {
+		return actor + `"entity":` + e + `,"review_url":"https://critiquebrainz.org/review/r"}`
+	}
+	listened := func(r string) string { return actor + `"recording":` + r + `}` }
+
+	good := map[string]string{
+		"recording":        entity(`{"type":"recording","mbid":"m","name":"Teardrop","artist_name":"Massive Attack","release_name":"Mezzanine","album_art_url":"a","url":"u"}`),
+		"release group":    entity(`{"type":"release_group","mbid":"m","name":"Mezzanine","artist_name":"Massive Attack","album_art_url":"a"}`),
+		"release":          entity(`{"type":"release","mbid":"m","name":"Mezzanine","artist_name":"Massive Attack"}`),
+		"artist":           entity(`{"type":"artist","mbid":"m","name":"Massive Attack","url":"u"}`),
+		"matched listen":   listened(`{"type":"recording","mbid":"m","name":"Teardrop","artist_name":"Massive Attack"}`),
+		"unmatched listen": listened(`{"type":"recording","name":"Teardrop","artist_name":"Massive Attack"}`),
+	}
+	bad := map[string]string{
+		"recording without mbid":    entity(`{"type":"recording","name":"Teardrop","artist_name":"Massive Attack"}`),
+		"artist without mbid":       entity(`{"type":"artist","name":"Massive Attack"}`),
+		"artist with a cover":       entity(`{"type":"artist","mbid":"m","name":"X","album_art_url":"a"}`),
+		"album with release name":   entity(`{"type":"release_group","mbid":"m","name":"X","release_name":"Y"}`),
+		"unknown type":              entity(`{"type":"label","mbid":"m","name":"X"}`),
+		"empty name":                entity(`{"type":"artist","mbid":"m","name":""}`),
+		"old review entity":         actor + `"entity":{"id":"r","name":"X","type":"review","url":"u"}}`,
+		"listen of an artist":       listened(`{"type":"artist","mbid":"m","name":"X"}`),
+		"listen with old field":     listened(`{"track_name":"Teardrop","artist_name":"Massive Attack"}`),
+		"listen with unknown field": listened(`{"type":"recording","name":"T","artist_name":"A","extra":1}`),
+	}
+	schemaFor := func(payload string) *jsonschema.Schema {
+		if strings.Contains(payload, `"recording":`) {
+			return pin
+		}
+		return review
+	}
+	for name, p := range good {
+		if err := validateSchema(t, schemaFor(p), p); err != nil {
+			t.Errorf("%s: rejected: %v", name, err)
+		}
+	}
+	for name, p := range bad {
+		if err := validateSchema(t, schemaFor(p), p); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }

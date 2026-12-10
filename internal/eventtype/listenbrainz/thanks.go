@@ -7,7 +7,9 @@ import (
 )
 
 //go:embed thanks.json
-var thanksSchema []byte
+var thanksJSON []byte
+
+var thanksSchema = withEntities(thanksJSON)
 
 type thanksEvent struct{}
 
@@ -18,7 +20,7 @@ func (thanksEvent) AllowedChannels() []string {
 func (thanksEvent) SchemaVersion() string { return "1" }
 func (thanksEvent) Schema() []byte        { return thanksSchema }
 func (thanksEvent) Telegram() string {
-	return `🙏 {{str .Payload "actor" "username"}} thanked you for recommending {{str .Payload "recording" "track_name"}} by {{str .Payload "recording" "artist_name"}}{{with str .Payload "message"}}
+	return `🙏 {{str .Payload "actor" "username"}} thanked you for recommending {{str .Payload "recording" "name"}} by {{str .Payload "recording" "artist_name"}}{{with str .Payload "message"}}
 
 "{{.}}"{{end}}`
 }

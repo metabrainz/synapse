@@ -49,14 +49,17 @@ func transformPayload(eventType string, payload json.RawMessage, ctx transformCo
 		params["message"] = v.Message
 	}
 	if r := v.Recording; r != nil {
-		params["track_name"] = r.TrackName
+		params["track_name"] = r.Name
 		params["track_artist"] = r.ArtistName
 		params["track_url"] = r.URL
 		params["album_art_url"] = r.AlbumArtURL
 	}
 	if e := v.Entity; e != nil {
 		params["entity_name"] = e.Name
-		params["entity_url"] = e.URL
+	}
+	// The cb-review template links entity_url to the review itself.
+	if v.ReviewURL != "" {
+		params["entity_url"] = v.ReviewURL
 	}
 
 	out, _ := json.Marshal(params)
