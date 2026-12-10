@@ -101,7 +101,7 @@ func TestEvents(t *testing.T) {
 		},
 		{
 			et:         CbReview,
-			good:       `{"actor":{"username":"critic","url":"https://listenbrainz.org/user/critic"},"entity":{"type":"release_group","mbid":"b1392450-e666-3926-a536-22c65f834433","name":"OK Computer"},"review_url":"https://critiquebrainz.org/review/abc"}`,
+			good:       `{"actor":{"username":"critic","url":"https://listenbrainz.org/user/critic"},"entity":{"type":"release_group","mbid":"b1392450-e666-3926-a536-22c65f834433","name":"OK Computer"},"review":{"id":"0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a","rating":4}}`,
 			wantRender: "📝 critic reviewed OK Computer",
 		},
 	}
@@ -176,27 +176,33 @@ func TestSharedEntities(t *testing.T) {
 	pin := compile(t, RecordingPin)
 	const actor = `{"actor":{"username":"u","url":"u"},`
 	entity := func(e string) string {
-		return actor + `"entity":` + e + `,"review_url":"https://critiquebrainz.org/review/r"}`
+		return actor + `"entity":` + e + `,"review":{"id":"0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a"}}`
 	}
 	listened := func(r string) string { return actor + `"recording":` + r + `}` }
 
 	good := map[string]string{
-		"recording":        entity(`{"type":"recording","mbid":"m","name":"Teardrop","artist_name":"Massive Attack","release_name":"Mezzanine","album_art_url":"a","url":"u"}`),
-		"release group":    entity(`{"type":"release_group","mbid":"m","name":"Mezzanine","artist_name":"Massive Attack","album_art_url":"a"}`),
-		"release":          entity(`{"type":"release","mbid":"m","name":"Mezzanine","artist_name":"Massive Attack"}`),
-		"artist":           entity(`{"type":"artist","mbid":"m","name":"Massive Attack","url":"u"}`),
-		"matched listen":   listened(`{"type":"recording","mbid":"m","name":"Teardrop","artist_name":"Massive Attack"}`),
+		"recording":        entity(`{"type":"recording","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"Teardrop","artist_name":"Massive Attack","release_name":"Mezzanine","album_art_url":"a","url":"u"}`),
+		"release group":    entity(`{"type":"release_group","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"Mezzanine","artist_name":"Massive Attack","album_art_url":"a"}`),
+		"release":          entity(`{"type":"release","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"Mezzanine","artist_name":"Massive Attack"}`),
+		"artist":           entity(`{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"Massive Attack","url":"u"}`),
+		"matched listen":   listened(`{"type":"recording","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"Teardrop","artist_name":"Massive Attack"}`),
 		"unmatched listen": listened(`{"type":"recording","name":"Teardrop","artist_name":"Massive Attack"}`),
 	}
 	bad := map[string]string{
 		"recording without mbid":    entity(`{"type":"recording","name":"Teardrop","artist_name":"Massive Attack"}`),
 		"artist without mbid":       entity(`{"type":"artist","name":"Massive Attack"}`),
-		"artist with a cover":       entity(`{"type":"artist","mbid":"m","name":"X","album_art_url":"a"}`),
-		"album with release name":   entity(`{"type":"release_group","mbid":"m","name":"X","release_name":"Y"}`),
-		"unknown type":              entity(`{"type":"label","mbid":"m","name":"X"}`),
-		"empty name":                entity(`{"type":"artist","mbid":"m","name":""}`),
+		"artist with a cover":       entity(`{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X","album_art_url":"a"}`),
+		"album with release name":   entity(`{"type":"release_group","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X","release_name":"Y"}`),
+		"unknown type":              entity(`{"type":"label","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"}`),
+		"empty name":                entity(`{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":""}`),
+		"mbid not a uuid":           entity(`{"type":"artist","mbid":"m","name":"X"}`),
+		"listen mbid not a uuid":    listened(`{"type":"recording","mbid":"m","name":"T","artist_name":"A"}`),
+		"rating out of range":       actor + `"entity":{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"},"review":{"id":"0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a","rating":6}}`,
+		"review without id":         actor + `"entity":{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"},"review":{"rating":4}}`,
+		"review id not a uuid":      actor + `"entity":{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"},"review":{"id":"abc"}}`,
+		"review with a url":         actor + `"entity":{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"},"review":{"id":"0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a","url":"u"}}`,
 		"old review entity":         actor + `"entity":{"id":"r","name":"X","type":"review","url":"u"}}`,
-		"listen of an artist":       listened(`{"type":"artist","mbid":"m","name":"X"}`),
+		"listen of an artist":       listened(`{"type":"artist","mbid":"8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43","name":"X"}`),
 		"listen with old field":     listened(`{"track_name":"Teardrop","artist_name":"Massive Attack"}`),
 		"listen with unknown field": listened(`{"type":"recording","name":"T","artist_name":"A","extra":1}`),
 	}

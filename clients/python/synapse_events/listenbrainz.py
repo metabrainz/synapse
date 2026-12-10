@@ -9,10 +9,7 @@ class Actor(TypedDict):
     username: str
 
 
-class EntityFields(TypedDict):
-    mbid: NotRequired[str]
-    name: str
-    url: NotRequired[str]
+UUID: TypeAlias = str
 
 
 class FollowEvent(TypedDict):
@@ -27,16 +24,22 @@ class ListenMeta(TypedDict):
     submission_client: NotRequired[str]
 
 
+class NotificationEvent(TypedDict):
+    actor: Actor
+    message: str
+
+
+class EntityFields(TypedDict):
+    mbid: NotRequired[UUID]
+    name: str
+    url: NotRequired[str]
+
+
 class ListenedRecording(EntityFields):
     album_art_url: NotRequired[str]
     artist_name: str
     release_name: NotRequired[str]
     type: Literal['recording']
-
-
-class NotificationEvent(TypedDict):
-    actor: Actor
-    message: str
 
 
 class PersonalRecordingRecommendationEvent(TypedDict):
@@ -63,15 +66,20 @@ class RecordingRecommendationEvent(TypedDict):
 class Release(EntityFields):
     album_art_url: NotRequired[str]
     artist_name: NotRequired[str]
-    mbid: str
+    mbid: UUID
     type: Literal['release']
 
 
 class ReleaseGroup(EntityFields):
     album_art_url: NotRequired[str]
     artist_name: NotRequired[str]
-    mbid: str
+    mbid: UUID
     type: Literal['release_group']
+
+
+class Review(TypedDict):
+    id: UUID
+    rating: NotRequired[int]
 
 
 class ThanksEvent(TypedDict):
@@ -81,7 +89,7 @@ class ThanksEvent(TypedDict):
 
 
 class Artist(EntityFields):
-    mbid: str
+    mbid: UUID
     type: Literal['artist']
 
 
@@ -97,7 +105,7 @@ class ListenEvent(TypedDict):
 class CritiqueBrainzReviewEvent(TypedDict):
     actor: Actor
     entity: Entity
-    review_url: str
+    review: Review
 
 
 class ListenbrainzEvents(TypedDict):

@@ -6,7 +6,7 @@ type View struct {
 	Actor     Actor      `json:"actor"`
 	Recording *Recording `json:"recording,omitempty"`
 	Entity    *Entity    `json:"entity,omitempty"`
-	ReviewURL string     `json:"review_url,omitempty"`
+	Review    *Review    `json:"review,omitempty"`
 	Message   string     `json:"message,omitempty"`
 }
 
@@ -22,6 +22,10 @@ type Recording struct {
 	ReleaseName string `json:"release_name,omitempty"`
 	URL         string `json:"url,omitempty"`
 	AlbumArtURL string `json:"album_art_url,omitempty"`
+}
+
+type Review struct {
+	ID string `json:"id"`
 }
 
 // Entity is any MusicBrainz entity, e.g. what a review is about.

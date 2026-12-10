@@ -58,8 +58,8 @@ func transformPayload(eventType string, payload json.RawMessage, ctx transformCo
 		params["entity_name"] = e.Name
 	}
 	// The cb-review template links entity_url to the review itself.
-	if v.ReviewURL != "" {
-		params["entity_url"] = v.ReviewURL
+	if r := v.Review; r != nil {
+		params["entity_url"] = "https://critiquebrainz.org/review/" + r.ID
 	}
 
 	out, _ := json.Marshal(params)

@@ -2,6 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$comment": "Shared by every listenbrainz event. An event refers to these as #/$defs/<name>; withEntities adds them to its schema.",
   "$defs": {
+    "uuid": {
+      "title": "UUID",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
     "actor": {
       "title": "Actor",
       "description": "The ListenBrainz user who did it.",
@@ -15,11 +20,11 @@
     },
     "entity_fields": {
       "title": "EntityFields",
-      "description": "What every MusicBrainz entity has.",
+      "description": "What every MusicBrainz entity has; mbid is its MusicBrainz ID.",
       "type": "object",
       "required": ["name"],
       "properties": {
-        "mbid": { "type": "string" },
+        "mbid": { "$ref": "#/$defs/uuid" },
         "name": { "type": "string", "minLength": 1 },
         "url": { "description": "The entity's ListenBrainz page", "type": "string" }
       }

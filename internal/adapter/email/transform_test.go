@@ -126,14 +126,14 @@ func TestTransformCbReview(t *testing.T) {
 		json.RawMessage(`{
 			"actor": {"username": "rob", "url": "https://listenbrainz.org/user/rob"},
 			"entity": {"type": "release_group", "mbid": "8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43", "name": "Kind of Blue", "url": "https://listenbrainz.org/album/8e8a594f-2175-3b5b-8ad3-a0e2c2ac6c43/"},
-			"review_url": "https://critiquebrainz.org/review/abc-123"
+			"review": {"id": "0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a", "rating": 5}
 		}`),
 		"cb-review",
 		map[string]string{
 			"to_name":                   "Ansh",
 			"from_name":                 "rob",
 			"entity_name":               "Kind of Blue",
-			"entity_url":                "https://critiquebrainz.org/review/abc-123",
+			"entity_url":                "https://critiquebrainz.org/review/0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a",
 			"notification_settings_url": "https://listenbrainz.org/settings/notifications",
 		},
 	)

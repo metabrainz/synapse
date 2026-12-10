@@ -6,7 +6,7 @@
  */
 
 /**
- * Any MusicBrainz entity, told apart by its type.
+ * What was reviewed
  */
 export type Entity = Recording | ReleaseGroup | Release | Artist;
 export type Recording = ListenedRecording & {
@@ -21,6 +21,7 @@ export type ListenedRecording = EntityFields & {
   release_name?: string;
   type: "recording";
 };
+export type UUID = string;
 export type ReleaseGroup = EntityFields & {
   album_art_url?: string;
   artist_name?: string;
@@ -51,10 +52,7 @@ export interface ListenbrainzEvents {
 export interface CritiqueBrainzReviewEvent {
   actor: Actor;
   entity: Entity;
-  /**
-   * The review on CritiqueBrainz
-   */
-  review_url: string;
+  review: Review;
 }
 /**
  * The ListenBrainz user who did it.
@@ -64,15 +62,22 @@ export interface Actor {
   username: string;
 }
 /**
- * What every MusicBrainz entity has.
+ * What every MusicBrainz entity has; mbid is its MusicBrainz ID.
  */
 export interface EntityFields {
-  mbid?: string;
+  mbid?: UUID;
   name: string;
   /**
    * The entity's ListenBrainz page
    */
   url?: string;
+}
+/**
+ * The review on CritiqueBrainz, at https://critiquebrainz.org/review/<id>.
+ */
+export interface Review {
+  id: UUID;
+  rating?: number;
 }
 export interface FollowEvent {
   actor: Actor;
