@@ -47,7 +47,7 @@ func run(out string) error {
 	if rec.Code != http.StatusOK {
 		return fmt.Errorf("GET /openapi.json: status %d", rec.Code)
 	}
-	// Tenant schemas are nested $defs in the spec; the per-tenant bundles replace them in the TypeScript API types.
+	// Tenant schemas are nested $defs in the spec; the per-tenant bundles replace them in the generated types.
 	b, err := filterSchemas(rec.Body.Bytes(), func(name string) bool { return !strings.Contains(name, ".") })
 	if err != nil {
 		return err
@@ -57,13 +57,6 @@ func run(out string) error {
 	}
 
 	for _, t := range eventtype.KnownTenants {
-		b, err = filterSchemas(rec.Body.Bytes(), func(name string) bool { return strings.HasPrefix(name, t.ID+".") })
-		if err != nil {
-			return err
-		}
-		if err := write(filepath.Join(out, t.ID, "openapi.json"), b); err != nil {
-			return err
-		}
 		b, err = eventsBundle(t.ID, t.Events)
 		if err != nil {
 			return err

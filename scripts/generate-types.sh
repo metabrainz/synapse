@@ -15,7 +15,7 @@ touch clients/python/synapse_events/__init__.py clients/python/synapse_events/py
 for dir in "$work"/*/; do
     tenant=$(basename "$dir")
     uvx --from datamodel-code-generator==0.54.1 --with black==26.10.1 --with isort==8.0.1 datamodel-codegen \
-        --input "$dir/openapi.json" --input-file-type openapi --openapi-scopes schemas \
+        --input "$dir/events.schema.json" --input-file-type jsonschema \
         --output-model-type typing.TypedDict --target-python-version 3.11 \
         --use-title-as-name --no-use-closed-typed-dict --disable-timestamp --disable-future-imports --formatters black isort \
         --output "clients/python/synapse_events/$tenant.py"
