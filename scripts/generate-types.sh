@@ -28,5 +28,23 @@ npm exec --yes --package=openapi-typescript@7.4.4 --package=typescript@5.8.3 -- 
 for dir in "$work"/*/; do
     tenant=$(basename "$dir")
     npx --yes json-schema-to-typescript@15.0.4 -i "$dir/events.schema.json" -o "clients/typescript/$tenant.d.ts" --no-additionalProperties
+    # The inbox API returns one notification shape for every event type; this ties
+    # each event_type to its payload type, so a switch on event_type narrows it.
+    events="${tenant^}Events" # the title cmd/openapi gives the tenant's events schema
+    cat >> "clients/typescript/$tenant.d.ts" <<EOF
+
+import type { components } from "./index";
+
+/**
+ * An in-app notification whose payload is typed by its event_type. Narrow it with
+ * K, or pass it to a function generic over K to look up a per-event-type handler.
+ */
+export type Notification<K extends keyof $events = keyof $events> = {
+  [E in K]: Omit<components["schemas"]["Notification"], "event_type" | "payload"> & {
+    event_type: E;
+    payload: $events[E];
+  };
+}[K];
+EOF
     echo "export * as $tenant from \"./$tenant\";" >> clients/typescript/index.d.ts
 done
