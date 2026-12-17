@@ -10,6 +10,7 @@ import (
 
 	"github.com/metabrainz/synapse/internal/api/middleware"
 	"github.com/metabrainz/synapse/internal/oauth"
+	"github.com/metabrainz/synapse/internal/store/users"
 )
 
 type stubIntrospector struct {
@@ -99,6 +100,25 @@ func TestNewUserAuth_UpsertError(t *testing.T) {
 
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("want 503, got %d", w.Code)
+	}
+}
+
+func TestNewUserAuth_DeletedUser(t *testing.T) {
+	mw := middleware.NewUserAuth(
+		&stubIntrospector{claims: oauth.Claims{ID: "42", Inbox: true, Full: true}},
+		&stubUserRepo{upsertErr: users.ErrDeleted},
+	)
+	handler := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("a deleted user reached the handler")
+	}))
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("Authorization", "Bearer tok")
+	handler.ServeHTTP(w, r)
+
+	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "invalid or expired token") {
+		t.Fatalf("want 401 invalid or expired token, got %d %s", w.Code, w.Body.String())
 	}
 }
 

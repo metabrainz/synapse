@@ -42,6 +42,9 @@ telegram:
   webhook_url: ""      # e.g. https://your-domain.com/internal/telegram/webhook — Telegram calls this
   webhook_secret: ""   # random string; sent as X-Telegram-Bot-Api-Secret-Token
 
+metabrainz:
+  webhook_secret: ""   # secret of the metabrainz.org user webhook; leave empty to disable
+
 mail_service:
   url: ""              # e.g. http://localhost:3000; leave empty to disable
 

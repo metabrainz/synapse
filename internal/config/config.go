@@ -18,6 +18,7 @@ type Config struct {
 	Webhook       WebhookConfig           `yaml:"webhook"`
 	Telegram      TelegramConfig          `yaml:"telegram"`
 	MailService   MailServiceConfig       `yaml:"mail_service"`
+	MetaBrainz    MetaBrainzConfig        `yaml:"metabrainz"`
 	Observability ObservabilityConfig     `yaml:"observability"`
 	Tenants       map[string]TenantConfig `yaml:"tenants"`
 }
@@ -52,6 +53,10 @@ type WebhookConfig struct {
 	// AllowPrivateURLs disables SSRF protection for webhook delivery.
 	// Never set this in production — for local development and testing only.
 	AllowPrivateURLs bool `yaml:"allow_private_urls"`
+}
+
+type MetaBrainzConfig struct {
+	WebhookSecret string `yaml:"webhook_secret"`
 }
 
 type TelegramConfig struct {

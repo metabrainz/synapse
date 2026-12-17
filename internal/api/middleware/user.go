@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/metabrainz/synapse/internal/oauth"
+	"github.com/metabrainz/synapse/internal/store/users"
 )
 
 type userContextKey struct{}
@@ -59,7 +60,14 @@ func NewUserAuth(i oauth.Introspector, repo UserRepo) func(http.Handler) http.Ha
 				return
 			}
 
-			if err := repo.Upsert(r.Context(), claims.ID, claims.Username); err != nil {
+			err = repo.Upsert(r.Context(), claims.ID, claims.Username)
+			// A token introspected before the account was deleted can still be cached.
+			if errors.Is(err, users.ErrDeleted) {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="synapse"`)
+				writeJSONError(w, http.StatusUnauthorized, "invalid or expired token")
+				return
+			}
+			if err != nil {
 				slog.Error("user oauth: upsert failed", "err", err)
 				writeJSONError(w, http.StatusServiceUnavailable, "service unavailable")
 				return

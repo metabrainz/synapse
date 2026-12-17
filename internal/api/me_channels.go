@@ -78,6 +78,9 @@ func (h *meHandler) createChannel(ctx context.Context, input *createChannelInput
 	if uid == "" {
 		return nil, huma.Error401Unauthorized("unauthenticated")
 	}
+	if adapter.ChannelType(input.Body.ChannelType) == adapter.Email {
+		return nil, huma.Error400BadRequest("the email address comes from your MetaBrainz account")
+	}
 	adp, ok := adapter.Registry[adapter.ChannelType(input.Body.ChannelType)]
 	if !ok {
 		return nil, huma.Error400BadRequest("unsupported channel_type")
@@ -119,6 +122,9 @@ func (h *meHandler) deleteChannel(ctx context.Context, input *deleteChannelInput
 	if err := h.channels.Delete(ctx, uid, input.ID); err != nil {
 		if errors.Is(err, userchannels.ErrNotFound) {
 			return nil, huma.Error404NotFound("channel not found")
+		}
+		if errors.Is(err, userchannels.ErrEmailChannel) {
+			return nil, huma.Error400BadRequest("the email address comes from your MetaBrainz account; turn emails off in your notification settings")
 		}
 		return nil, huma.Error500InternalServerError("delete channel failed")
 	}

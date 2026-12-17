@@ -12,6 +12,7 @@ Synapse is an internal event fan-out and notification system for MetaBrainz. Int
 | `cmd/worker` | Consumes from RabbitMQ and delivers to subscriber channels (webhook, Telegram, …) |
 | `cmd/cleanup` | Periodic housekeeping — prunes old events and expired notifications, reconciles stuck deliveries, manages partitions |
 | `cmd/migrate` | Runs database migrations (up, down, force) |
+| `cmd/backfill-users` | One-off copy of MetaBrainz users and their confirmed emails into Synapse |
 
 ## Quick start
 

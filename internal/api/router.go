@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/metabrainz/synapse/internal/accounts"
 	"github.com/metabrainz/synapse/internal/adapter"
 	"github.com/metabrainz/synapse/internal/api/middleware"
 	"github.com/metabrainz/synapse/internal/eventtype"
@@ -46,6 +47,9 @@ type Config struct {
 	// StreamLifetime is how long a stream stays open before the client must
 	// reconnect; 0 means 15m, matching the OAuth introspection cache.
 	StreamLifetime time.Duration
+	// MetaBrainzWebhookSecret signs MetaBrainz user webhooks. Empty leaves the
+	// receiver unregistered rather than accepting unsigned requests.
+	MetaBrainzWebhookSecret string
 }
 
 // Deps bundles the data-layer dependencies injected into the router.
@@ -58,6 +62,7 @@ type Deps struct {
 	Subscriptions  *usereventsubs.Repo
 	Notifications  *notifications.Repo
 	Preferences    *preferences.Repo
+	Accounts       *accounts.Accounts
 	Fanout         *fanout.Fanout
 	Registry       *eventtype.Registry
 	Live           *live.Publisher
@@ -176,6 +181,12 @@ func NewRouter(cfg Config, d Deps) http.Handler {
 	stream := &streamHandler{hub: d.Hub, prefs: d.Preferences, reg: d.Registry, ping: ping, lifetime: lifetime}
 	r.Get("/v1/stream/tenants/{tenant_id}/notifications", stream.tenant)
 	r.Get("/v1/stream/notifications", stream.global)
+
+	// Outside huma: the signature covers the raw body, which huma would consume.
+	if cfg.MetaBrainzWebhookSecret != "" {
+		mb := &metabrainzWebhook{secret: []byte(cfg.MetaBrainzWebhookSecret), accounts: d.Accounts}
+		r.Post("/internal/metabrainz/webhook", mb.handle)
+	}
 
 	// Huma API — generates OpenAPI spec from handler types.
 	// Spec: GET /openapi.json   Swagger UI: GET /docs
