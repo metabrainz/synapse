@@ -29,6 +29,25 @@ class NotificationEvent(TypedDict):
     message: str
 
 
+class Service(TypedDict):
+    id: str
+    name: str
+
+
+class Task(TypedDict):
+    counts: NotRequired[dict[str, int]]
+    expires_at: NotRequired[int]
+    outcome: Literal['completed', 'failed', 'action_needed', 'warning']
+    reason: NotRequired[str]
+    service: NotRequired[Service]
+    subject_id: str
+    url: NotRequired[str]
+
+
+class DataExportEvent(Task):
+    url: str
+
+
 class EntityFields(TypedDict):
     mbid: NotRequired[UUID]
     name: str
@@ -40,6 +59,20 @@ class ListenedRecording(EntityFields):
     artist_name: str
     release_name: NotRequired[str]
     type: Literal['recording']
+
+
+class ListensDeleteEvent(Task):
+    pass
+
+
+class ListensImportEvent(Task):
+    service: Service
+    url: str
+
+
+class ListensSyncEvent(Task):
+    service: Service
+    url: str
 
 
 class PersonalRecordingRecommendationEvent(TypedDict):
@@ -110,8 +143,12 @@ class CritiqueBrainzReviewEvent(TypedDict):
 
 class ListenbrainzEvents(TypedDict):
     cb_review: CritiqueBrainzReviewEvent
+    data_export: DataExportEvent
     follow: FollowEvent
     listen: ListenEvent
+    listens_delete: ListensDeleteEvent
+    listens_import: ListensImportEvent
+    listens_sync: ListensSyncEvent
     notification: NotificationEvent
     personal_recording_recommendation: PersonalRecordingRecommendationEvent
     recording_pin: RecordingPinEvent

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ListensSyncEvent",
+  "description": "An ongoing import from a connected service, e.g. Spotify or Last.fm. subject_id is the service's id.",
+  "allOf": [
+    { "$ref": "#/$defs/task" },
+    {
+      "type": "object",
+      "required": ["service", "url"],
+      "properties": { "service": { "$ref": "#/$defs/service" }, "url": { "type": "string" } }
+    }
+  ],
+  "unevaluatedProperties": false
+}

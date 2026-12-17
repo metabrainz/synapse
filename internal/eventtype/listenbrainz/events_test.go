@@ -104,6 +104,22 @@ func TestEvents(t *testing.T) {
 			good:       `{"actor":{"username":"critic","url":"https://listenbrainz.org/user/critic"},"entity":{"type":"release_group","mbid":"b1392450-e666-3926-a536-22c65f834433","name":"OK Computer"},"review":{"id":"0c5e2d3a-4b6f-4c1d-9e8a-7b2f1d3c4e5a","rating":4}}`,
 			wantRender: "📝 critic reviewed OK Computer",
 		},
+		{
+			et:   ListensSync,
+			good: `{"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"outcome":"action_needed","reason":"token_revoked","url":"https://listenbrainz.org/settings/music-services/details/"}`,
+		},
+		{
+			et:   ListensImport,
+			good: `{"subject_id":"1093","service":{"id":"maloja","name":"Maloja"},"outcome":"completed","counts":{"imported":12043,"skipped":17},"url":"https://listenbrainz.org/settings/import/"}`,
+		},
+		{
+			et:   DataExport,
+			good: `{"subject_id":"4821","outcome":"completed","expires_at":1768561320,"url":"https://listenbrainz.org/settings/export/"}`,
+		},
+		{
+			et:   ListensDelete,
+			good: `{"subject_id":"77310","outcome":"completed"}`,
+		},
 	}
 
 	for _, tc := range cases {
@@ -219,6 +235,52 @@ func TestSharedEntities(t *testing.T) {
 	}
 	for name, p := range bad {
 		if err := validateSchema(t, schemaFor(p), p); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// Task events share one body; each type only adds which fields it requires.
+func TestTaskEvents(t *testing.T) {
+	sync := compile(t, ListensSync)
+	export := compile(t, DataExport)
+	const spotify = `"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"url":"u",`
+
+	good := map[*jsonschema.Schema][]string{
+		sync: {
+			`{` + spotify + `"outcome":"warning","reason":"token_expiring","expires_at":1768521600}`,
+			`{` + spotify + `"outcome":"completed"}`,
+			`{` + spotify + `"outcome":"failed","reason":"a_reason_added_later"}`,
+		},
+		export: {
+			`{"subject_id":"4822","outcome":"failed","reason":"internal_error","url":"u"}`,
+		},
+	}
+	bad := map[string]struct {
+		schema  *jsonschema.Schema
+		payload string
+	}{
+		"sync without service":    {sync, `{"subject_id":"spotify","url":"u","outcome":"completed"}`},
+		"sync without url":        {sync, `{"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"outcome":"completed"}`},
+		"export without url":      {export, `{"subject_id":"4821","outcome":"completed"}`},
+		"unknown outcome":         {sync, `{` + spotify + `"outcome":"cancelled"}`},
+		"reason not a code":       {sync, `{` + spotify + `"outcome":"failed","reason":"Spotify revoked access"}`},
+		"negative count":          {sync, `{` + spotify + `"outcome":"completed","counts":{"imported":-1}}`},
+		"expires_at as a string":  {export, `{"subject_id":"4821","outcome":"completed","url":"u","expires_at":"2027-01-16"}`},
+		"service without name":    {sync, `{"subject_id":"spotify","service":{"id":"spotify"},"url":"u","outcome":"completed"}`},
+		"empty subject_id":        {export, `{"subject_id":"","outcome":"completed","url":"u"}`},
+		"unknown field":           {export, `{"subject_id":"4821","outcome":"completed","url":"u","message":"m"}`},
+		"actor on a system event": {export, `{"subject_id":"4821","outcome":"completed","url":"u","actor":{"username":"u","url":"u"}}`},
+	}
+	for s, payloads := range good {
+		for _, p := range payloads {
+			if err := validateSchema(t, s, p); err != nil {
+				t.Errorf("%s: rejected: %v", p, err)
+			}
+		}
+	}
+	for name, tc := range bad {
+		if err := validateSchema(t, tc.schema, tc.payload); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

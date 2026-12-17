@@ -113,6 +113,46 @@
         { "$ref": "#/$defs/release" },
         { "$ref": "#/$defs/artist" }
       ]
+    },
+    "service": {
+      "title": "Service",
+      "description": "A service listens come from, e.g. Spotify or Maloja.",
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "description": "For display", "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "task": {
+      "title": "Task",
+      "description": "The outcome of something ListenBrainz did for the user in the background. Every task event has this body; subject_id says what it is about.",
+      "type": "object",
+      "required": ["subject_id", "outcome"],
+      "properties": {
+        "subject_id": {
+          "description": "Unique within one user and one event type, so later events about the same thing can be matched to earlier ones.",
+          "type": "string",
+          "minLength": 1
+        },
+        "service": { "$ref": "#/$defs/service" },
+        "outcome": {
+          "description": "failed means still retrying for listens_sync, and final for every other event type.",
+          "enum": ["completed", "failed", "action_needed", "warning"]
+        },
+        "reason": {
+          "description": "Why, as a code. New codes can appear without a schema change; show text for the outcome when a code is unknown.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "url": { "description": "Where the user can do something next", "type": "string", "minLength": 1 },
+        "expires_at": { "description": "Unix seconds", "type": "integer" }
+      }
     }
   }
 }
