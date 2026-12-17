@@ -38,13 +38,15 @@ Events can also arrive over HTTP (`POST /v1/events`); the API handler runs the s
 
 ### `cmd/api` — Management plane
 
-Serves two authentication surfaces:
+Serves two authentication surfaces, plus a signed webhook from metabrainz.org:
 
 **Surface A — tenant API key** (`/v1/events`, `/v1/events/{id}/deliveries`): internal services publish events and query delivery status. Auth is an O(1) map lookup against the static registry loaded at startup — no DB or cache involved. Routes are rate-limited per tenant via a Redis token bucket.
 
 **Surface B — MetaBrainz OAuth token** (`/v1/me/`*): end-users manage their own channels and subscriptions, read their in-app notifications (`/v1/me/tenants/{tenant}/notifications`, `/v1/me/notifications`) and change their preferences (`/v1/me/preferences`). Each request introspects the bearer token against the MB OAuth endpoint, and the token needs a restricted Synapse scope: `synapse:notifications:inbox` for the notification routes and streams, `synapse:notifications` for everything (403 `insufficient_scope` otherwise); results are cached in Redis (TTL = min(token expiry, 15 min)) to keep the MB endpoint off the hot path. CORS headers are set before auth, from the tenant's `stream_origins` (any tenant's when the path has none), so an allowed page can read a 401 or 403; the `OPTIONS` preflight is answered without auth.
 
 **Stream routes** (`/v1/stream/`*): browser event streams for the inbox. They take the same OAuth token as Surface B, checked after CORS so an allowed page can read a 401, and answer the CORS preflight the `Authorization` header triggers. See [Live updates](#live-updates).
+
+**MetaBrainz user webhook** (`POST /internal/metabrainz/webhook`): metabrainz.org reports user changes here, authenticated by an HMAC-SHA256 signature of the body with `metabrainz.webhook_secret`; the route is not registered without it. `user.created` stores the user without replacing a known name. An email change creates or updates the user's email channel (one per user, which users can't create or delete themselves), creating the user too, since sign-up sends `user.created` and `user.updated` back to back in either order; only a newer `email_verified_at` writes, so out-of-order and replayed deliveries change nothing. A rename sets `users.username`. `user.deleted` removes the user with their channels, subscriptions, preferences and notifications, keeping their `deliveries` as history, and records the id in `deleted_users` so later events and logins can't recreate them. Unknown event types are acknowledged and ignored.
 
 ### `cmd/ingest` — Ingest consumer
 
@@ -61,6 +63,10 @@ Bridges the Postgres outbox to RabbitMQ. Exists because you cannot atomically co
 ### `cmd/worker` — Delivery worker
 
 Consumes from the RabbitMQ `deliveries.{type}` queue and dispatches to the target system via the channel's adapter. Each channel type has its own queue, its own adapter implementation, and its own pool of worker goroutines. Adding a new connector means adding an adapter sub-package and one line in the registry — no other changes needed. See [worker.md](worker.md) for the per-message handler logic.
+
+### `cmd/backfill-users` — MetaBrainz user backfill
+
+An operator-run command that copies every MetaBrainz user with a confirmed email into `users` and their email channel, reading the MetaBrainz database (`-metabrainz-dsn`, opened read-only) in id order. It applies the same rules as the webhook's email change, so it is safe to rerun and to run while webhooks arrive: a newer `email_verified_at` is never overwritten, a known username is never replaced, and ids in `deleted_users` are skipped. Each batch (`-batch`, default 1000) is one Synapse transaction with one statement per table, because the email upsert's INSERT and UPDATE triggers each send a `subscription_changes` notification, even when no row changes, and each one makes every API and ingest instance rebuild its subscription cache. A batch therefore costs two rebuilds whatever it writes; a larger `-batch` means fewer.
 
 ### `cmd/cleanup` — Housekeeping job
 

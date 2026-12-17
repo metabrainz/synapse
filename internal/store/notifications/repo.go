@@ -56,6 +56,13 @@ type Notification struct {
 	ExpiresAt time.Time       `json:"expires_at" doc:"After this time the notification is no longer returned"`
 }
 
+// DeleteByUser exists because notifications has no foreign key to users, so
+// deleting a user doesn't cascade here.
+func DeleteByUser(ctx context.Context, q store.Querier, userID string) error {
+	_, err := q.Exec(ctx, `DELETE FROM notifications WHERE user_id = $1`, userID)
+	return err
+}
+
 // ListParams.TenantID limits the list to one tenant; empty means every tenant.
 type ListParams struct {
 	UserID     string

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/metabrainz/synapse/internal/accounts"
 	"github.com/metabrainz/synapse/internal/adapter"
 	"github.com/metabrainz/synapse/internal/api"
 	"github.com/metabrainz/synapse/internal/config"
@@ -84,6 +85,9 @@ func main() {
 	} else {
 		slog.Warn("oauth: not configured — /v1/me routes will return 503")
 	}
+	if cfg.MetaBrainz.WebhookSecret == "" {
+		slog.Warn("metabrainz: webhook_secret not set — user webhooks are not received")
+	}
 
 	// Build the event-type registry first.
 	tenants := eventtype.KnownTenants
@@ -149,8 +153,9 @@ func main() {
 			Health: api.HealthChecks{
 				Redis: func(ctx context.Context) error { return rdb.Ping(ctx).Err() },
 			},
-			Limiter:       limiter,
-			StreamOrigins: cfg.TenantStreamOrigins(),
+			Limiter:                 limiter,
+			StreamOrigins:           cfg.TenantStreamOrigins(),
+			MetaBrainzWebhookSecret: cfg.MetaBrainz.WebhookSecret,
 		},
 		api.Deps{
 			Pool:           pool,
@@ -161,6 +166,7 @@ func main() {
 			Subscriptions:  eventSubs,
 			Notifications:  inbox,
 			Preferences:    prefs,
+			Accounts:       accounts.New(pool),
 			Fanout:         fan,
 			Registry:       reg,
 			Live:           live.NewPublisher(rdb),

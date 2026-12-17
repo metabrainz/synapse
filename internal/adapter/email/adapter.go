@@ -35,11 +35,13 @@ func (a *Adapter) ValidateConfig(config json.RawMessage) error {
 	if err := json.Unmarshal(config, &cfg); err != nil {
 		return fmt.Errorf("invalid config: %w", err)
 	}
-	if cfg.To == "" || !strings.Contains(cfg.To, "@") {
+	if !ValidAddress(cfg.To) {
 		return fmt.Errorf("to must be a valid email address")
 	}
 	return nil
 }
+
+func ValidAddress(address string) bool { return strings.Contains(address, "@") }
 
 func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 	var cfg channelConfig

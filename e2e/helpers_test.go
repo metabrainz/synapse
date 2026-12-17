@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/metabrainz/synapse/internal/accounts"
 	"github.com/metabrainz/synapse/internal/adapter"
 	"github.com/metabrainz/synapse/internal/api"
 	"github.com/metabrainz/synapse/internal/broker"
@@ -78,7 +79,7 @@ func setup(t *testing.T, opts ...func(*api.Config, *store.Redis)) *env {
 	if _, err := pool.Exec(ctx,
 		`TRUNCATE outbox, deliveries, events,
 		          user_event_subscriptions, user_tenant_channel_mapping,
-		          user_channels, users RESTART IDENTITY CASCADE`,
+		          user_channels, users, deleted_users RESTART IDENTITY CASCADE`,
 	); err != nil {
 		t.Fatalf("truncate tables: %v", err)
 	}
@@ -160,6 +161,7 @@ func setup(t *testing.T, opts ...func(*api.Config, *store.Redis)) *env {
 			Subscriptions:  usereventsubs.New(pool),
 			Notifications:  notifications.New(pool),
 			Preferences:    preferences.New(pool),
+			Accounts:       accounts.New(pool),
 			Fanout:         fan,
 			Registry:       reg,
 			Live:           live.NewPublisher(rdb),

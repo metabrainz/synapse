@@ -13,6 +13,7 @@ build:
 	go build -o bin/ingest  ./cmd/ingest
 	go build -o bin/cleanup ./cmd/cleanup
 	go build -o bin/migrate ./cmd/migrate
+	go build -o bin/backfill-users ./cmd/backfill-users
 
 infra:
 	docker compose up postgres redis rabbitmq -d --wait
