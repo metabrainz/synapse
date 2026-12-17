@@ -42,13 +42,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	mbCfg, err := pgxpool.ParseConfig(*metabrainzDSN)
-	if err != nil {
-		slog.Error("metabrainz dsn", "err", err)
-		os.Exit(1)
-	}
-	mbCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
-	metabrainz, err := pgxpool.NewWithConfig(ctx, mbCfg)
+	metabrainz, err := pgxpool.New(ctx, *metabrainzDSN)
 	if err != nil {
 		slog.Error("metabrainz postgres", "err", err)
 		os.Exit(1)

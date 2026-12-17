@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -35,11 +36,11 @@ func (a *Accounts) Backfill(ctx context.Context, metabrainz store.Querier, batch
 			after, batch,
 		)
 		if err != nil {
-			return stats, err
+			return stats, fmt.Errorf("read metabrainz: %w", err)
 		}
 		page, err := pgx.CollectRows(rows, pgx.RowToStructByPos[metabrainzUser])
 		if err != nil {
-			return stats, err
+			return stats, fmt.Errorf("read metabrainz: %w", err)
 		}
 		if len(page) == 0 {
 			return stats, nil
@@ -56,7 +57,7 @@ func (a *Accounts) Backfill(ctx context.Context, metabrainz store.Querier, batch
 		}
 		usersWritten, channelsWritten, err := a.EmailsConfirmed(ctx, confirmed)
 		if err != nil {
-			return stats, err
+			return stats, fmt.Errorf("write synapse: %w", err)
 		}
 		stats.Read += int64(len(page))
 		stats.Users += usersWritten
