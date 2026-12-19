@@ -22,12 +22,10 @@ const (
 )
 
 // Cache is an in-memory subscription cache invalidated via PG LISTEN/NOTIFY.
-// Exact lookups are O(1). Wildcard ('*') lookups are O(n) over the tenant's
-// wildcard subscriptions — acceptable because a tenant won't have thousands of them.
+// Lookups are O(1) per recipient.
 type Cache struct {
-	mu       sync.RWMutex
-	exact    map[string][]subscriptions.ActiveChannel // "tenantID:userID:eventType" → channels
-	wildcard map[string][]subscriptions.ActiveChannel // "tenantID:userID" → wildcard channels
+	mu    sync.RWMutex
+	exact map[string][]subscriptions.ActiveChannel // "tenantID:userID:eventType" → channels
 
 	subs      *subscriptions.Repo
 	pool      *pgxpool.Pool
@@ -44,7 +42,6 @@ func NewCache(pool *pgxpool.Pool, subs *subscriptions.Repo, listenDSN string, re
 	}
 	return &Cache{
 		exact:     make(map[string][]subscriptions.ActiveChannel),
-		wildcard:  make(map[string][]subscriptions.ActiveChannel),
 		subs:      subs,
 		pool:      pool,
 		listenDSN: listenDSN,
@@ -72,12 +69,11 @@ func (c *Cache) ListActiveForRecipients(_ context.Context, tenantID, eventType s
 	var out []subscriptions.ActiveChannel
 	for _, userID := range recipients {
 		out = append(out, c.exact[tenantID+":"+userID+":"+eventType]...)
-		out = append(out, c.wildcard[tenantID+":"+userID]...)
 	}
 	return out, nil
 }
 
-// rebuild rebuilds the cache by listing all active subscriptions and building the exact and wildcard maps.
+// rebuild rebuilds the cache by listing all active subscriptions and building the exact map.
 func (c *Cache) rebuild(ctx context.Context) error {
 	entries, err := c.subs.ListAllForCache(ctx)
 	if err != nil {
@@ -85,26 +81,18 @@ func (c *Cache) rebuild(ctx context.Context) error {
 	}
 
 	exact := make(map[string][]subscriptions.ActiveChannel, len(entries))
-	wildcard := make(map[string][]subscriptions.ActiveChannel)
 
 	for _, entry := range entries {
 		// Gate 1: skip channel types not allowed by the static registry.
 		if !c.reg.IsAllowed(entry.TenantID, entry.EventType, entry.ChannelType) {
 			continue
 		}
-		activeChannel := entry.ActiveChannel
-		if entry.EventType == "*" {
-			key := entry.TenantID + ":" + entry.UserID
-			wildcard[key] = append(wildcard[key], activeChannel)
-		} else {
-			key := entry.TenantID + ":" + entry.UserID + ":" + entry.EventType
-			exact[key] = append(exact[key], activeChannel)
-		}
+		key := entry.TenantID + ":" + entry.UserID + ":" + entry.EventType
+		exact[key] = append(exact[key], entry.ActiveChannel)
 	}
 
 	c.mu.Lock()
 	c.exact = exact
-	c.wildcard = wildcard
 	c.mu.Unlock()
 	return nil
 }

@@ -1,6 +1,6 @@
 // Package subscriptions resolves which delivery channels should receive an event.
 // Gate 1 (tenant channel rules) is enforced in the application layer via the static
-// registry. This package enforces Gates 2 (user tenant assignment) and 3 (user subscription).
+// registry. This package enforces Gates 2 (which of the user's channels a tenant routes to) and 3 (user subscription).
 package subscriptions
 
 import (
@@ -24,27 +24,49 @@ type Repo struct{ pool *pgxpool.Pool }
 
 func New(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool} }
 
+// routedSubscriptions is every enabled subscription with the channel it is delivered to: the one the user
+// assigned to the tenant, else their oldest active channel of the type, so a user never has to assign one
+// for a setting to deliver. A disabled assignment delivers nothing. Rows with event_type '*' are the user's
+// tenant and channel switches: when one is off, nothing is delivered on the channels it covers.
+const routedSubscriptions = `
+	FROM user_event_subscriptions event_sub
+	JOIN users u ON u.id = event_sub.user_id
+	JOIN user_channels channel
+	  ON channel.id = COALESCE(
+	         (SELECT mapping.user_channel_id FROM user_tenant_channel_mapping mapping
+	          WHERE mapping.user_id      = event_sub.user_id
+	            AND mapping.tenant_id    = event_sub.tenant_id
+	            AND mapping.channel_type = event_sub.channel_type),
+	         (SELECT oldest.id FROM user_channels oldest
+	          WHERE oldest.user_id      = event_sub.user_id
+	            AND oldest.channel_type = event_sub.channel_type
+	            AND oldest.is_active    = TRUE
+	          ORDER BY oldest.id LIMIT 1))
+	 AND channel.is_active = TRUE
+	WHERE event_sub.is_enabled = TRUE
+	  AND event_sub.event_type <> '*'
+	  AND NOT EXISTS (
+	      SELECT 1 FROM user_tenant_channel_mapping disabled
+	      WHERE disabled.user_id      = event_sub.user_id
+	        AND disabled.tenant_id    = event_sub.tenant_id
+	        AND disabled.channel_type = event_sub.channel_type
+	        AND disabled.is_enabled   = FALSE)
+	  AND NOT EXISTS (
+	      SELECT 1 FROM user_event_subscriptions switched_off
+	      WHERE switched_off.user_id      = event_sub.user_id
+	        AND switched_off.tenant_id    = event_sub.tenant_id
+	        AND switched_off.event_type   = '*'
+	        AND switched_off.channel_type IN ('*', event_sub.channel_type)
+	        AND switched_off.is_enabled   = FALSE)`
+
 // ListActiveForRecipients resolves active channels for many recipients in one query.
 // It is the DB fallback for the fanout; production resolves from the in-memory Cache.
-// Like ListActiveForEvent, it matches exact event types only (wildcard '*' subscriptions
-// are expanded by the cache layer, not here).
 func (r *Repo) ListActiveForRecipients(ctx context.Context, tenantID, eventType string, recipients []string) ([]ActiveChannel, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT channel_mapping.user_id, u.username, channel.id, channel.channel_type, channel.config
-		 FROM user_tenant_channel_mapping channel_mapping
-		 JOIN users u ON u.id = channel_mapping.user_id
-		 JOIN user_channels channel
-		   ON channel.id        = channel_mapping.user_channel_id
-		  AND channel.is_active = TRUE
-		 JOIN user_event_subscriptions event_sub
-		   ON event_sub.user_id      = channel_mapping.user_id
-		  AND event_sub.tenant_id    = channel_mapping.tenant_id
-		  AND event_sub.event_type   = $2
-		  AND event_sub.channel_type = channel_mapping.channel_type
-		 WHERE channel_mapping.tenant_id  = $1
-		   AND channel_mapping.user_id    = ANY($3)
-		   AND channel_mapping.is_enabled = TRUE
-		   AND event_sub.is_enabled       = TRUE`,
+		`SELECT event_sub.user_id, u.username, channel.id, channel.channel_type, channel.config`+routedSubscriptions+`
+		   AND event_sub.tenant_id  = $1
+		   AND event_sub.event_type = $2
+		   AND event_sub.user_id    = ANY($3)`,
 		tenantID, eventType, recipients,
 	)
 	if err != nil {
@@ -71,23 +93,12 @@ type CacheEntry struct {
 	ActiveChannel
 }
 
-// ListAllForCache loads every active subscription with full routing context.
-// Gates 2 and 3 must be enabled. Gate 1 is filtered in the cache rebuild loop.
+// ListAllForCache loads every routed subscription with full routing context.
+// Gate 1 is filtered in the cache rebuild loop.
 func (r *Repo) ListAllForCache(ctx context.Context) ([]CacheEntry, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT channel_mapping.user_id, u.username, channel_mapping.tenant_id, event_sub.event_type,
-		        channel.id, channel.channel_type, channel.config
-		 FROM user_tenant_channel_mapping channel_mapping
-		 JOIN users u ON u.id = channel_mapping.user_id
-		 JOIN user_channels channel
-		   ON channel.id        = channel_mapping.user_channel_id
-		  AND channel.is_active = TRUE
-		 JOIN user_event_subscriptions event_sub
-		   ON event_sub.user_id      = channel_mapping.user_id
-		  AND event_sub.tenant_id    = channel_mapping.tenant_id
-		  AND event_sub.channel_type = channel_mapping.channel_type
-		 WHERE channel_mapping.is_enabled = TRUE
-		   AND event_sub.is_enabled = TRUE`,
+		`SELECT event_sub.user_id, u.username, event_sub.tenant_id, event_sub.event_type,
+		        channel.id, channel.channel_type, channel.config`+routedSubscriptions,
 	)
 	if err != nil {
 		return nil, err

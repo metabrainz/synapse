@@ -92,8 +92,8 @@ Adding a new tenant or event type requires a code change and a redeploy. This is
 
 When the ingest consumer processes an event, three conditions must all pass for a delivery to be created:
 
-1. **Tenant-channel mapping** (`user_tenant_channel_mapping`) — has the user assigned an active channel of that type for this tenant?
-2. **Event subscription** (`user_event_subscriptions`) — has the user subscribed to this event type on that channel type? Subscriptions can be exact (`listen`) or wildcard (`*`, matching every event type from that tenant).
+1. **Channel routing** — does the user have an active channel of that type? Events go to the one they assigned to the tenant in `user_tenant_channel_mapping`, else to their oldest active channel of the type.
+2. **Event subscription** (`user_event_subscriptions`) — has the user subscribed to this event type on that channel type? Rows with event type `*` are the user's switches rather than subscriptions: `*`/`*` turns the whole tenant off, `*`/`<channel_type>` one channel. Nothing is delivered on a channel while either is off.
 3. **Static registry** — is the `(tenant_id, event_type, channel_type)` combination declared in config? Applied last as a safeguard against stale cache entries referencing channel types removed from config.
 
 Channels that are enabled for everyone (in-app) do not go through gates 1 and 2: fan-out adds one result per recipient for each such channel the event type allows, regardless of mappings, subscriptions or a `users` row. The registry still applies, because the event type must list the channel in `AllowedChannels()`. See [In-app notifications](#in-app-notifications).
@@ -110,7 +110,7 @@ The ingest consumer resolves user subscriptions against an **in-memory cache** r
 - On subscription change: Postgres sends a `NOTIFY subscription_changes`. The cache rebuilds immediately on receipt.
 - Periodic rebuild every 30 s as a safety net in case a notification is missed.
 - The LISTEN connection uses a **direct Postgres DSN** (bypassing PgBouncer), because PgBouncer transaction mode drops session-level `LISTEN` state between checkouts.
-- The cache maintains two maps: `exact` (keyed by `tenantID:userID:eventType`) for specific subscriptions, and `wildcard` (keyed by `tenantID:userID`) for `*` subscriptions. Exact lookups are O(1); wildcard lookups are O(n) over the user's wildcard entries — acceptable because users won't have thousands of them.
+- The cache is one map keyed by `tenantID:userID:eventType`, so lookups are O(1). Switched-off tenants and channels are left out when it is built.
 
 ---
 

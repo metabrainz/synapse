@@ -154,35 +154,26 @@ func registerRoutes(
 		Security:      surfaceBFull,
 	}, me.removeTenantChannel)
 
-	// Subscriptions — opt in/out of specific event types per tenant and channel.
+	// Tenant preferences — which event types reach the user, per channel.
 	huma.Register(api, huma.Operation{
-		OperationID: "list-subscriptions",
+		OperationID: "get-tenant-preferences",
 		Method:      http.MethodGet,
-		Path:        "/v1/me/tenants/{tenant_id}/subscriptions",
-		Summary:     "List the user's event subscriptions for a tenant",
-		Tags:        []string{"subscriptions"},
+		Path:        "/v1/me/tenants/{tenant_id}/preferences",
+		Summary:     "Get whether each event type reaches the user on each channel, with the tenant and channel switches",
+		Tags:        []string{"tenant-preferences"},
 		Security:    surfaceBFull,
-	}, me.listSubscriptions)
+		Responses:   codedErrorResponses(api, http.StatusNotFound),
+	}, me.getTenantPreferences)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "subscribe",
-		Method:        http.MethodPut,
-		Path:          "/v1/me/tenants/{tenant_id}/subscriptions/{event_type}/{channel_type}",
-		Summary:       "Subscribe to an event type via a channel",
-		Tags:          []string{"subscriptions"},
-		DefaultStatus: http.StatusNoContent,
-		Security:      surfaceBFull,
-	}, me.subscribe)
-
-	huma.Register(api, huma.Operation{
-		OperationID:   "unsubscribe",
-		Method:        http.MethodDelete,
-		Path:          "/v1/me/tenants/{tenant_id}/subscriptions/{event_type}/{channel_type}",
-		Summary:       "Unsubscribe from an event type",
-		Tags:          []string{"subscriptions"},
-		DefaultStatus: http.StatusNoContent,
-		Security:      surfaceBFull,
-	}, me.unsubscribe)
+		OperationID: "update-tenant-preferences",
+		Method:      http.MethodPatch,
+		Path:        "/v1/me/tenants/{tenant_id}/preferences",
+		Summary:     "Change the given tenant, channel or event type switches",
+		Tags:        []string{"tenant-preferences"},
+		Security:    surfaceBFull,
+		Responses:   codedErrorResponses(api, http.StatusBadRequest, http.StatusNotFound, http.StatusConflict),
+	}, me.updateTenantPreferences)
 
 	// Notifications — the user's in-app inbox for a tenant.
 	huma.Register(api, huma.Operation{
