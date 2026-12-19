@@ -3,7 +3,11 @@
 // Config struct; each service only reads the fields it needs.
 package config
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 type Config struct {
 	Postgres      PostgresConfig          `yaml:"postgres"`
@@ -79,10 +83,9 @@ type PostgresConfig struct {
 	DBName    string `yaml:"dbname"`
 	SSLMode   string `yaml:"sslmode"`
 	PgBouncer bool   `yaml:"pgbouncer"`
-	// DirectDSN is a direct Postgres connection string (bypassing PgBouncer) used
-	// exclusively for LISTEN/NOTIFY. PgBouncer transaction mode drops session-level
-	// commands like LISTEN, so the subscription cache needs a persistent raw connection.
-	// Leave empty when not using PgBouncer — NewCache derives it from the pool config.
+	// DirectDSN is a direct Postgres URL (bypassing PgBouncer) for what needs a session:
+	// LISTEN/NOTIFY for the subscription cache, and migrations' advisory lock. PgBouncer
+	// transaction mode doesn't keep sessions. Leave empty when not using PgBouncer.
 	DirectDSN string `yaml:"direct_dsn"`
 }
 
@@ -92,10 +95,19 @@ func (c PostgresConfig) DSN() string {
 		c.Host, c.Port, c.User, c.Password, c.DBName, c.SSLMode)
 }
 
-// URL returns the postgres:// URL format required by golang-migrate.
-func (c PostgresConfig) URL() string {
-	return fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=%s",
-		c.User, c.Password, c.Host, c.Port, c.DBName, c.SSLMode)
+// URL returns the pgx5:// URL golang-migrate needs, on DirectDSN when it is set: migrate
+// holds a session advisory lock, which through PgBouncer is left held on a pooled connection
+// and makes every later run time out.
+func (c PostgresConfig) URL() (string, error) {
+	if c.DirectDSN == "" {
+		return fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=%s",
+			c.User, c.Password, c.Host, c.Port, c.DBName, c.SSLMode), nil
+	}
+	_, rest, ok := strings.Cut(c.DirectDSN, "://")
+	if !ok {
+		return "", errors.New("direct_dsn must be a postgres:// URL")
+	}
+	return "pgx5://" + rest, nil
 }
 
 type RedisConfig struct {
