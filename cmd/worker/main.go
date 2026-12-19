@@ -67,6 +67,9 @@ func main() {
 	}
 
 	if err := adapter.Build(ctx, adapter.Options{
+		Webhook: adapter.WebhookOptions{
+			AllowPrivateURLs: cfg.Webhook.AllowPrivateURLs,
+		},
 		Telegram: adapter.TelegramOptions{
 			BotToken: cfg.Telegram.BotToken,
 		},
