@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/metabrainz/synapse/internal/adapter"
 	"github.com/metabrainz/synapse/internal/api/middleware"
 	"github.com/metabrainz/synapse/internal/channel"
 	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
@@ -20,7 +21,7 @@ type channelPreferences struct {
 
 type tenantPreferencesBody struct {
 	Enabled  bool                          `json:"enabled" doc:"Whether anything from this tenant reaches the user's external channels. In-app notifications are not affected."`
-	Channels map[string]channelPreferences `json:"channels" doc:"Every channel type the tenant uses, keyed by type. in_app is read-only."`
+	Channels map[string]channelPreferences `json:"channels" doc:"Every channel type the tenant uses that this instance can deliver, keyed by type. in_app is read-only."`
 }
 
 type tenantPreferencesOutput struct {
@@ -75,7 +76,7 @@ func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string)
 				prefs.Events[name] = true
 				continue
 			}
-			if !channel.Subscribable(ch) {
+			if !configurableHere(ch) {
 				continue
 			}
 			prefs := channelPreferencesFor(body.Channels, ch, owned[ch], routed[ch], switchOn(usereventsubs.All, ch))
@@ -83,6 +84,13 @@ func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string)
 		}
 	}
 	return &tenantPreferencesOutput{Body: body}, nil
+}
+
+// configurableHere reports whether users can switch a channel type, which needs it to be subscribable and
+// to have a sender running on this instance.
+func configurableHere(ch string) bool {
+	_, running := adapter.Registry[adapter.ChannelType(ch)]
+	return channel.Subscribable(ch) && running
 }
 
 func channelPreferencesFor(channels map[string]channelPreferences, ch string, available bool, channelID *int64, enabled bool) channelPreferences {
@@ -163,7 +171,7 @@ func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTe
 		changes = append(changes, row(usereventsubs.All, usereventsubs.All, *input.Body.Enabled))
 	}
 	for ch, patch := range input.Body.Channels {
-		if ch == eventspec.ChannelInApp || !h.reg.HasChannelType(tenantID, ch) || !channel.Subscribable(ch) {
+		if !h.reg.HasChannelType(tenantID, ch) || !configurableHere(ch) {
 			return nil, errorWithCode(http.StatusBadRequest, CodeChannelNotConfigurable, "channel "+ch+" can't be configured for this tenant")
 		}
 		if !owned[ch] {

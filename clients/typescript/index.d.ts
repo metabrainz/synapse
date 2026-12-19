@@ -622,7 +622,7 @@ export interface components {
             cross_tenant_notifications: boolean;
         };
         TenantPreferencesBody: {
-            /** @description Every channel type the tenant uses, keyed by type. in_app is read-only. */
+            /** @description Every channel type the tenant uses that this instance can deliver, keyed by type. in_app is read-only. */
             channels: {
                 [key: string]: components["schemas"]["ChannelPreferences"];
             };
