@@ -22,8 +22,7 @@ import (
 	"github.com/metabrainz/synapse/internal/store/subscriptions"
 )
 
-// Lookup resolves active channels for a set of recipients. Satisfied by both
-// *subscriptions.Repo (direct DB) and *Cache (in-memory, preferred in production).
+// Lookup resolves active channels for a set of recipients. Satisfied by *Cache.
 type Lookup interface {
 	ListActiveForRecipients(ctx context.Context, tenantID, eventType string, recipients []string) ([]subscriptions.ActiveChannel, error)
 }

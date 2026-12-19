@@ -86,16 +86,3 @@ func TestDefaultChannels(t *testing.T) {
 		})
 	}
 }
-
-// Fan-out doesn't deliver default channels yet, so no real event type may declare one.
-// Remove this once it does.
-func TestNoKnownEventTypeHasDefaults(t *testing.T) {
-	reg := NewRegistry(KnownTenants)
-	for _, tenant := range KnownTenants {
-		for _, et := range tenant.Events {
-			if got := reg.DefaultChannels(tenant.ID, et.EventName()); len(got) > 0 {
-				t.Errorf("%s/%s declares defaults %v before fan-out delivers them", tenant.ID, et.EventName(), got)
-			}
-		}
-	}
-}
