@@ -29,7 +29,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	m, err := migrate.New("file://migrations", cfg.Postgres.URL())
+	dbURL, err := cfg.Postgres.URL()
+	if err != nil {
+		slog.Error("load config", "err", err)
+		os.Exit(1)
+	}
+	m, err := migrate.New("file://migrations", dbURL)
 	if err != nil {
 		slog.Error("init migrate", "err", err)
 		os.Exit(1)
