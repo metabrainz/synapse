@@ -240,12 +240,13 @@ func TestMeTenantPreferences(t *testing.T) {
 		decodeJSON(t, resp, &p)
 		return p
 	}
-	patchErr := func(body map[string]any, wantStatus int) {
+	patchErr := func(body map[string]any, wantStatus int, wantCode string) {
 		t.Helper()
 		resp := e.userDo("PATCH", path, body, token)
-		resp.Body.Close()
-		if resp.StatusCode != wantStatus {
-			t.Fatalf("PATCH %v: want %d, got %d", body, wantStatus, resp.StatusCode)
+		var out map[string]any
+		decodeJSON(t, resp, &out)
+		if resp.StatusCode != wantStatus || out["code"] != wantCode {
+			t.Fatalf("PATCH %v: want %d %s, got %d %v", body, wantStatus, wantCode, resp.StatusCode, out)
 		}
 	}
 	dryRun := func() float64 {
@@ -274,28 +275,29 @@ func TestMeTenantPreferences(t *testing.T) {
 		}
 	})
 
-	t.Run("channel the user lacks: 409", func(t *testing.T) {
+	t.Run("channel the user lacks: 409 channel_not_owned", func(t *testing.T) {
 		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}},
-			http.StatusConflict)
+			http.StatusConflict, "channel_not_owned")
 	})
 
-	t.Run("in_app, unknown channel or event: 400", func(t *testing.T) {
-		patchErr(map[string]any{"channels": map[string]any{"in_app": map[string]any{"enabled": false}}}, http.StatusBadRequest)
-		patchErr(map[string]any{"channels": map[string]any{"pigeon": map[string]any{"enabled": false}}}, http.StatusBadRequest)
+	t.Run("in_app, unknown channel or event: 400 with a code", func(t *testing.T) {
+		patchErr(map[string]any{"channels": map[string]any{"in_app": map[string]any{"enabled": false}}}, http.StatusBadRequest, "channel_not_configurable")
+		patchErr(map[string]any{"channels": map[string]any{"pigeon": map[string]any{"enabled": false}}}, http.StatusBadRequest, "channel_not_configurable")
 		e.userDo("POST", "/v1/me/channels", map[string]any{
 			"channel_type": "webhook", "label": "carol hook", "config": map[string]string{"url": "http://localhost:19999/sink"},
 		}, token).Body.Close()
-		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"nope": true}}}}, http.StatusBadRequest)
+		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"nope": true}}}}, http.StatusBadRequest, "unknown_event_type")
 		if p := get(); p.Channels["webhook"].Events["listen"] {
 			t.Fatal("a rejected PATCH must change nothing")
 		}
 	})
 
-	t.Run("unknown tenant: 404", func(t *testing.T) {
+	t.Run("unknown tenant: 404 tenant_not_found", func(t *testing.T) {
+		var out map[string]any
 		resp := e.userDo("GET", "/v1/me/tenants/nope/preferences", nil, token)
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("want 404, got %d", resp.StatusCode)
+		decodeJSON(t, resp, &out)
+		if resp.StatusCode != http.StatusNotFound || out["code"] != "tenant_not_found" {
+			t.Fatalf("want 404 tenant_not_found, got %d %v", resp.StatusCode, out)
 		}
 	})
 

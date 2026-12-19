@@ -162,6 +162,7 @@ func registerRoutes(
 		Summary:     "Get whether each event type reaches the user on each channel, with the tenant and channel switches",
 		Tags:        []string{"tenant-preferences"},
 		Security:    surfaceBFull,
+		Responses:   codedErrorResponses(api, http.StatusNotFound),
 	}, me.getTenantPreferences)
 
 	huma.Register(api, huma.Operation{
@@ -171,6 +172,7 @@ func registerRoutes(
 		Summary:     "Change the given tenant, channel or event type switches",
 		Tags:        []string{"tenant-preferences"},
 		Security:    surfaceBFull,
+		Responses:   codedErrorResponses(api, http.StatusBadRequest, http.StatusNotFound, http.StatusConflict),
 	}, me.updateTenantPreferences)
 
 	// Notifications — the user's in-app inbox for a tenant.

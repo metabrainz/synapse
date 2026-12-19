@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/metabrainz/synapse/internal/api/middleware"
@@ -37,7 +38,7 @@ func (h *meHandler) getTenantPreferences(ctx context.Context, input *tenantPrefe
 		return nil, huma.Error401Unauthorized("unauthenticated")
 	}
 	if !h.reg.HasTenant(input.TenantID) {
-		return nil, huma.Error404NotFound("tenant not found")
+		return nil, errorWithCode(http.StatusNotFound, CodeTenantNotFound, "tenant not found")
 	}
 	return h.tenantPreferences(ctx, uid, input.TenantID)
 }
@@ -126,7 +127,7 @@ func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTe
 	}
 	tenantID := input.TenantID
 	if !h.reg.HasTenant(tenantID) {
-		return nil, huma.Error404NotFound("tenant not found")
+		return nil, errorWithCode(http.StatusNotFound, CodeTenantNotFound, "tenant not found")
 	}
 	owned, err := h.ownedChannelTypes(ctx, uid)
 	if err != nil {
@@ -142,17 +143,17 @@ func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTe
 	}
 	for ch, patch := range input.Body.Channels {
 		if ch == eventspec.ChannelInApp || !h.reg.HasChannelType(tenantID, ch) || !channel.Subscribable(ch) {
-			return nil, huma.Error400BadRequest("channel " + ch + " can't be configured for this tenant")
+			return nil, errorWithCode(http.StatusBadRequest, CodeChannelNotConfigurable, "channel "+ch+" can't be configured for this tenant")
 		}
 		if !owned[ch] {
-			return nil, huma.Error409Conflict("no " + ch + " channel to configure; add one first")
+			return nil, errorWithCode(http.StatusConflict, CodeChannelNotOwned, "no "+ch+" channel to configure; add one first")
 		}
 		if patch.Enabled != nil {
 			changes = append(changes, row(usereventsubs.All, ch, *patch.Enabled))
 		}
 		for eventType, on := range patch.Events {
 			if !h.reg.IsAllowed(tenantID, eventType, ch) {
-				return nil, huma.Error400BadRequest("event type " + eventType + " can't be sent on " + ch)
+				return nil, errorWithCode(http.StatusBadRequest, CodeUnknownEventType, "event type "+eventType+" can't be sent on "+ch)
 			}
 			changes = append(changes, row(eventType, ch, on))
 		}
