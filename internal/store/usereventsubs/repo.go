@@ -1,6 +1,7 @@
 package usereventsubs
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -41,6 +42,11 @@ func (r *Repo) UpsertBatch(ctx context.Context, subs []Subscription) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// Writing rows in key order keeps two concurrent batches for the same user from deadlocking.
+	subs = slices.Clone(subs)
+	slices.SortFunc(subs, func(a, b Subscription) int {
+		return cmp.Or(cmp.Compare(a.TenantID, b.TenantID), cmp.Compare(a.EventType, b.EventType), cmp.Compare(a.ChannelType, b.ChannelType))
+	})
 	for _, s := range subs {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO user_event_subscriptions
