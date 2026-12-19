@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ListensImportEvent",
+  "description": "An import of a file the user uploaded. subject_id is the import's id.",
+  "allOf": [
+    { "$ref": "#/$defs/task" },
+    {
+      "type": "object",
+      "required": ["service", "url"],
+      "properties": { "service": { "$ref": "#/$defs/service" }, "url": { "type": "string" } }
+    }
+  ],
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,23 @@
+package listenbrainz
+
+import (
+	_ "embed"
+
+	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
+)
+
+//go:embed account_status.json
+var accountStatusJSON []byte
+
+var accountStatusSchema = withEntities(accountStatusJSON)
+
+type accountStatusEvent struct{}
+
+func (accountStatusEvent) EventName() string { return "account_status" }
+func (accountStatusEvent) AllowedChannels() []string {
+	return []string{eventspec.ChannelInApp}
+}
+func (accountStatusEvent) SchemaVersion() string { return "1" }
+func (accountStatusEvent) Schema() []byte        { return accountStatusSchema }
+
+var AccountStatus = accountStatusEvent{}

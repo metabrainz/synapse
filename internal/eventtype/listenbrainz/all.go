@@ -13,4 +13,9 @@ var All = []eventspec.EventType{
 	Follow,
 	Notification,
 	CbReview,
+	ListensSync,
+	ListensImport,
+	DataExport,
+	ListensDelete,
+	AccountStatus,
 }

@@ -38,16 +38,59 @@ export type Artist = EntityFields & {
   mbid: string;
   type: "artist";
 };
+/**
+ * An export of all the user's data. subject_id is the export's id.
+ */
+export type DataExportEvent = Task & {
+  url: string;
+};
+/**
+ * A deletion of all the user's listens. subject_id is the deletion's id.
+ */
+export type ListensDeleteEvent = Task;
+/**
+ * An import of a file the user uploaded. subject_id is the import's id.
+ */
+export type ListensImportEvent = Task & {
+  service: Service;
+  url: string;
+};
+/**
+ * An ongoing import from a connected service, e.g. Spotify or Last.fm. subject_id is the service's id.
+ */
+export type ListensSyncEvent = Task & {
+  service: Service;
+  url: string;
+};
 
 export interface ListenbrainzEvents {
+  account_status: AccountStatusEvent;
   cb_review: CritiqueBrainzReviewEvent;
+  data_export: DataExportEvent;
   follow: FollowEvent;
   listen: ListenEvent;
+  listens_delete: ListensDeleteEvent;
+  listens_import: ListensImportEvent;
+  listens_sync: ListensSyncEvent;
   notification: NotificationEvent;
   personal_recording_recommendation: PersonalRecordingRecommendationEvent;
   recording_pin: RecordingPinEvent;
   recording_recommendation: RecordingRecommendationEvent;
   thanks: ThanksEvent;
+}
+/**
+ * A ListenBrainz admin paused or unpaused the user's account. A paused account doesn't accept listens.
+ */
+export interface AccountStatusEvent {
+  outcome: "paused" | "unpaused";
+  /**
+   * Always account, so an unpause can be matched to the pause before it.
+   */
+  subject_id: "account";
+  /**
+   * Where the user can contact us about a pause
+   */
+  url?: string;
 }
 export interface CritiqueBrainzReviewEvent {
   actor: Actor;
@@ -78,6 +121,45 @@ export interface EntityFields {
 export interface Review {
   id: UUID;
   rating?: number;
+}
+/**
+ * The outcome of something ListenBrainz did for the user in the background. Every task event has this body; subject_id says what it is about.
+ */
+export interface Task {
+  counts?: {
+    [k: string]: number;
+  };
+  /**
+   * Unix seconds
+   */
+  expires_at?: number;
+  /**
+   * failed means still retrying for listens_sync, and final for every other event type.
+   */
+  outcome: "completed" | "failed" | "action_needed" | "warning";
+  /**
+   * Why, as a code. New codes can appear without a schema change; show text for the outcome when a code is unknown.
+   */
+  reason?: string;
+  service?: Service;
+  /**
+   * Unique within one user and one event type, so later events about the same thing can be matched to earlier ones.
+   */
+  subject_id: string;
+  /**
+   * Where the user can do something next
+   */
+  url?: string;
+}
+/**
+ * A service listens come from, e.g. Spotify or Maloja.
+ */
+export interface Service {
+  id: string;
+  /**
+   * For display
+   */
+  name: string;
 }
 export interface FollowEvent {
   actor: Actor;
