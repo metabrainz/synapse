@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -115,13 +116,13 @@ func setup(t *testing.T, opts ...func(*api.Config, *store.Redis)) *env {
 	}
 
 	// Build registry with a fixed test API key for the listenbrainz tenant.
-	tenants := eventtype.KnownTenants
+	tenants := slices.Clone(eventtype.KnownTenants)
 	for i := range tenants {
 		if tenants[i].ID == testTenantID {
 			tenants[i].APIKey = testAPIKey
 		}
 	}
-	reg := eventtype.NewRegistry(tenants)
+	reg := eventtype.NewRegistry(append(tenants, defaultsTenant))
 
 	subRepo := subscriptions.New(pool)
 	// "" → listenDSN derived from pool config; correct when there is no PgBouncer.

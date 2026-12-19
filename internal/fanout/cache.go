@@ -61,8 +61,13 @@ func (c *Cache) Start(ctx context.Context) error {
 
 // ListActiveForRecipients satisfies the fanout.Lookup interface. It resolves the
 // active channels for a whole recipient set in one pass of in-memory map lookups —
-// no DB round-trip regardless of how many recipients (≤5000) are supplied.
-func (c *Cache) ListActiveForRecipients(_ context.Context, tenantID, eventType string, recipients []string) ([]subscriptions.ActiveChannel, error) {
+// no DB round-trip regardless of how many recipients (≤5000) are supplied. An event
+// type with default channels is resolved from the DB instead, since its defaults reach
+// every user who hasn't turned them off and aren't cached.
+func (c *Cache) ListActiveForRecipients(ctx context.Context, tenantID, eventType string, recipients []string) ([]subscriptions.ActiveChannel, error) {
+	if defaults := c.reg.DefaultChannels(tenantID, eventType); len(defaults) > 0 {
+		return c.subs.ListActiveForRecipients(ctx, tenantID, eventType, recipients, defaults)
+	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
