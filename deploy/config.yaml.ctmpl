@@ -46,9 +46,14 @@ telegram:
 metabrainz:
   webhook_secret: "{{ template "OPTKEY" "metabrainz_webhook_secret" }}"
 
-{{ $mailsvc := service (printf "%s.virtual-mb-mail-service" (env "DEPLOY_ENV")) -}}
+{{ $mailprefix := keyOrDefault (printf "docker-server-configs/Synapse/config.%s.json/mail_service_address_prefix" (env "DEPLOY_ENV")) "" -}}
+{{ range service (printf "%s.mb-mail-service" (env "DEPLOY_ENV")) -}}
+{{ if .Address | regexMatch (printf "^%s" ($mailprefix | regexReplaceAll "\\." "\\.")) -}}
+{{ scratch.SetX "mailsvc" (printf "http://%s:%d" .Address .Port) -}}
+{{ end -}}
+{{ end -}}
 mail_service:
-  url: "{{ if $mailsvc }}http://{{ with index $mailsvc 0 }}{{ .Address }}:{{ .Port }}{{ end }}{{ end }}"
+  url: "{{ if scratch.Key "mailsvc" }}{{ scratch.Get "mailsvc" }}{{ end }}"
 
 relay:
   outbox_poll_ms: 100
