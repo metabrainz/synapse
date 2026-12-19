@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/mail"
 	"strings"
 
 	"github.com/metabrainz/synapse/internal/fanout"
@@ -53,6 +54,10 @@ func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 	if from == "" {
 		return &permanentTransformError{msg: fmt.Sprintf("no email_from configured for tenant %q", msg.TenantID)}
 	}
+	messageID, err := messageID(from, msg.DeliveryID)
+	if err != nil {
+		return &permanentTransformError{msg: fmt.Sprintf("email_from for tenant %q: %v", msg.TenantID, err)}
+	}
 	lang := cfg.Lang
 	if lang == "" {
 		lang = "en"
@@ -73,5 +78,18 @@ func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 		To:         cfg.To,
 		Lang:       lang,
 		Params:     params,
+		MessageID:  messageID,
 	})
+}
+
+// messageID names the email after its delivery, on the sender's domain. Without one, mb-mail-service makes
+// up an id on "localhost", which spam filters count against the email. A retry reuses the id, so a mailbox
+// that already has the email can tell the copy is the same message.
+func messageID(from string, deliveryID int64) (string, error) {
+	addr, err := mail.ParseAddress(from)
+	if err != nil {
+		return "", err
+	}
+	_, domain, _ := strings.Cut(addr.Address, "@")
+	return fmt.Sprintf("<synapse.delivery.%d@%s>", deliveryID, domain), nil
 }
