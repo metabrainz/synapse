@@ -13,13 +13,14 @@ import (
 )
 
 type channelPreferences struct {
-	Enabled bool            `json:"enabled" doc:"Whether anything from this tenant reaches the user on this channel"`
-	Events  map[string]bool `json:"events" doc:"Whether each event type reaches the user on this channel, from their own choice or the event type's default"`
+	Available bool            `json:"available" doc:"Whether the user has a channel of this type. Its switches can only be changed when they do."`
+	Enabled   bool            `json:"enabled" doc:"Whether anything from this tenant reaches the user on this channel"`
+	Events    map[string]bool `json:"events" doc:"Whether each event type reaches the user on this channel, from their own choice or the event type's default"`
 }
 
 type tenantPreferencesBody struct {
 	Enabled  bool                          `json:"enabled" doc:"Whether anything from this tenant reaches the user's external channels. In-app notifications are not affected."`
-	Channels map[string]channelPreferences `json:"channels" doc:"in_app, plus every other channel type the tenant uses and the user has a channel of. in_app is read-only."`
+	Channels map[string]channelPreferences `json:"channels" doc:"Every channel type the tenant uses, keyed by type. in_app is read-only."`
 }
 
 type tenantPreferencesOutput struct {
@@ -70,24 +71,24 @@ func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string)
 		name := et.EventName()
 		for _, ch := range et.AllowedChannels() {
 			if ch == eventspec.ChannelInApp {
-				prefs := channelPreferencesFor(body.Channels, ch, true)
+				prefs := channelPreferencesFor(body.Channels, ch, true, true)
 				prefs.Events[name] = true
 				continue
 			}
-			if !channel.Subscribable(ch) || !owned[ch] {
+			if !channel.Subscribable(ch) {
 				continue
 			}
-			prefs := channelPreferencesFor(body.Channels, ch, switchOn(usereventsubs.All, ch))
+			prefs := channelPreferencesFor(body.Channels, ch, owned[ch], switchOn(usereventsubs.All, ch))
 			prefs.Events[name] = usereventsubs.IsOn(byKey[[2]string{name, ch}], h.reg.DefaultChannels(tenantID, name), ch)
 		}
 	}
 	return &tenantPreferencesOutput{Body: body}, nil
 }
 
-func channelPreferencesFor(channels map[string]channelPreferences, ch string, enabled bool) channelPreferences {
+func channelPreferencesFor(channels map[string]channelPreferences, ch string, available, enabled bool) channelPreferences {
 	prefs, ok := channels[ch]
 	if !ok {
-		prefs = channelPreferences{Enabled: enabled, Events: map[string]bool{}}
+		prefs = channelPreferences{Available: available, Enabled: enabled, Events: map[string]bool{}}
 		channels[ch] = prefs
 	}
 	return prefs

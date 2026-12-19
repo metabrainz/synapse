@@ -217,8 +217,9 @@ func TestMeTenantPreferences(t *testing.T) {
 	path := "/v1/me/tenants/" + testTenantID + "/preferences"
 
 	type channelPrefs struct {
-		Enabled bool            `json:"enabled"`
-		Events  map[string]bool `json:"events"`
+		Available bool            `json:"available"`
+		Enabled   bool            `json:"enabled"`
+		Events    map[string]bool `json:"events"`
 	}
 	type prefs struct {
 		Enabled  bool                    `json:"enabled"`
@@ -262,16 +263,16 @@ func TestMeTenantPreferences(t *testing.T) {
 		waitFor(t, 2*time.Second, func() bool { return dryRun() == want })
 	}
 
-	t.Run("no channels: everything on, only in_app listed", func(t *testing.T) {
+	t.Run("no channels: everything listed, only in_app available", func(t *testing.T) {
 		p := get()
 		if !p.Enabled {
 			t.Fatal("want tenant switch on by default")
 		}
-		if _, ok := p.Channels["in_app"]; !ok || len(p.Channels) != 1 {
-			t.Fatalf("want only in_app, got %v", p.Channels)
+		if in := p.Channels["in_app"]; !in.Available || !in.Enabled || !in.Events["follow"] {
+			t.Fatalf("want in_app available and on, got %v", in)
 		}
-		if !p.Channels["in_app"].Enabled || !p.Channels["in_app"].Events["follow"] {
-			t.Fatalf("want in_app on, got %v", p.Channels["in_app"])
+		if wh, ok := p.Channels["webhook"]; !ok || wh.Available || !wh.Enabled || wh.Events["listen"] {
+			t.Fatalf("want webhook listed, unavailable, switch on, listen off: got %v", wh)
 		}
 	})
 
@@ -303,8 +304,8 @@ func TestMeTenantPreferences(t *testing.T) {
 
 	t.Run("turning an event on lists it, assigns the only channel and delivers", func(t *testing.T) {
 		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
-		if wh := p.Channels["webhook"]; !wh.Enabled || !wh.Events["listen"] {
-			t.Fatalf("want webhook listen on, got %v", wh)
+		if wh := p.Channels["webhook"]; !wh.Available || !wh.Enabled || !wh.Events["listen"] {
+			t.Fatalf("want webhook available with listen on, got %v", wh)
 		}
 		var mappings []map[string]any
 		decodeJSON(t, e.userDo("GET", "/v1/me/tenants/"+testTenantID+"/channels", nil, token), &mappings)

@@ -394,6 +394,8 @@ export interface components {
             channel_id: number;
         };
         ChannelPreferences: {
+            /** @description Whether the user has a channel of this type. Its switches can only be changed when they do. */
+            available: boolean;
             /** @description Whether anything from this tenant reaches the user on this channel */
             enabled: boolean;
             /** @description Whether each event type reaches the user on this channel, from their own choice or the event type's default */
@@ -615,7 +617,7 @@ export interface components {
             cross_tenant_notifications: boolean;
         };
         TenantPreferencesBody: {
-            /** @description in_app, plus every other channel type the tenant uses and the user has a channel of. in_app is read-only. */
+            /** @description Every channel type the tenant uses, keyed by type. in_app is read-only. */
             channels: {
                 [key: string]: components["schemas"]["ChannelPreferences"];
             };
