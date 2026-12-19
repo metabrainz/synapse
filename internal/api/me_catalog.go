@@ -17,6 +17,7 @@ type listTenantEventTypesInput struct {
 type eventTypeItem struct {
 	Name            string   `json:"name"`
 	AllowedChannels []string `json:"allowed_channels"`
+	DefaultChannels []string `json:"default_channels" doc:"Channels that are on until the user turns them off"`
 }
 
 type listTenantEventTypesOutput struct {
@@ -35,7 +36,11 @@ func (h *meHandler) listTenantEventTypes(ctx context.Context, input *listTenantE
 
 	out := make([]eventTypeItem, len(eventTypes))
 	for i, et := range eventTypes {
-		out[i] = eventTypeItem{Name: et.EventName(), AllowedChannels: configurableChannels(et.AllowedChannels())}
+		out[i] = eventTypeItem{
+			Name:            et.EventName(),
+			AllowedChannels: configurableChannels(et.AllowedChannels()),
+			DefaultChannels: configurableChannels(h.reg.DefaultChannels(input.TenantID, et.EventName())),
+		}
 	}
 	return &listTenantEventTypesOutput{Body: out}, nil
 }

@@ -491,6 +491,8 @@ export interface components {
         };
         EventTypeItem: {
             allowed_channels: string[] | null;
+            /** @description Channels that are on until the user turns them off */
+            default_channels: string[] | null;
             name: string;
         };
         IngestRequestBody: {
