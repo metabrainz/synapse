@@ -266,6 +266,14 @@ func TestMeTenantPreferences(t *testing.T) {
 		return *id
 	}
 	var firstHook int64
+	listenUpdatedAt := func() time.Time {
+		var at time.Time
+		if err := e.pool.QueryRow(e.ctx, `SELECT updated_at FROM user_event_subscriptions
+			WHERE user_id = $1 AND event_type = 'listen' AND channel_type = 'webhook'`, userID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
 	dryRun := func() float64 {
 		var out map[string]any
 		decodeJSON(t, e.tenantDo("POST", "/v1/events?dry_run=true", map[string]any{
@@ -343,6 +351,14 @@ func TestMeTenantPreferences(t *testing.T) {
 		waitDeliveries(1)
 	})
 
+	t.Run("updated_at moves only when the value changes", func(t *testing.T) {
+		before := listenUpdatedAt()
+		patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
+		if got := listenUpdatedAt(); !got.Equal(before) {
+			t.Fatalf("re-sending the same value moved updated_at: %v -> %v", before, got)
+		}
+	})
+
 	t.Run("a second channel doesn't move delivery; deleting the routed one moves it to the next", func(t *testing.T) {
 		second := addHook("carol hook 2")
 		waitDeliveries(1)
@@ -364,9 +380,13 @@ func TestMeTenantPreferences(t *testing.T) {
 	})
 
 	t.Run("event off", func(t *testing.T) {
+		before := listenUpdatedAt()
 		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": false}}}}, http.StatusOK)
 		if p.Channels["webhook"].Events["listen"] {
 			t.Fatal("want listen off")
+		}
+		if !listenUpdatedAt().After(before) {
+			t.Fatal("want updated_at moved on change")
 		}
 		waitDeliveries(0)
 	})

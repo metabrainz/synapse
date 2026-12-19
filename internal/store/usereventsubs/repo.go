@@ -16,6 +16,7 @@ type Subscription struct {
 	ChannelType string    `json:"channel_type"`
 	IsEnabled   bool      `json:"is_enabled"`
 	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // All is the event_type of a row that switches a whole channel, and, as channel_type too, the row that
@@ -64,7 +65,7 @@ func (r *Repo) UpsertBatch(ctx context.Context, subs []Subscription) error {
 
 func (r *Repo) ListByUserTenant(ctx context.Context, userID, tenantID string) ([]Subscription, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT user_id, tenant_id, event_type, channel_type, is_enabled, created_at
+		`SELECT user_id, tenant_id, event_type, channel_type, is_enabled, created_at, updated_at
 		 FROM user_event_subscriptions
 		 WHERE user_id = $1 AND tenant_id = $2 ORDER BY event_type, channel_type`,
 		userID, tenantID,
@@ -77,7 +78,7 @@ func (r *Repo) ListByUserTenant(ctx context.Context, userID, tenantID string) ([
 	for rows.Next() {
 		var sub Subscription
 		if err := rows.Scan(&sub.UserID, &sub.TenantID, &sub.EventType, &sub.ChannelType,
-			&sub.IsEnabled, &sub.CreatedAt); err != nil {
+			&sub.IsEnabled, &sub.CreatedAt, &sub.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, sub)
