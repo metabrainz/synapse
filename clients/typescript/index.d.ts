@@ -364,39 +364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/tenants/{tenant_id}/subscriptions": {
+    "/v1/me/tenants/{tenant_id}/preferences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List the user's event subscriptions for a tenant */
-        get: operations["list-subscriptions"];
+        /** Get whether each event type reaches the user on each channel, with the tenant and channel switches */
+        get: operations["get-tenant-preferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/tenants/{tenant_id}/subscriptions/{event_type}/{channel_type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Subscribe to an event type via a channel */
-        put: operations["subscribe"];
-        post?: never;
-        /** Unsubscribe from an event type */
-        delete: operations["unsubscribe"];
-        options?: never;
-        head?: never;
-        patch?: never;
+        /** Change the given tenant, channel or event type switches */
+        patch: operations["update-tenant-preferences"];
         trace?: never;
     };
 }
@@ -409,6 +392,22 @@ export interface components {
              * @description ID of the user channel to assign
              */
             channel_id: number;
+        };
+        ChannelPreferences: {
+            /** @description Whether anything from this tenant reaches the user on this channel */
+            enabled: boolean;
+            /** @description Whether each event type reaches the user on this channel, from their own choice or the event type's default */
+            events: {
+                [key: string]: boolean;
+            };
+        };
+        ChannelPreferencesPatch: {
+            /** @description Turn everything from this tenant on this channel on or off */
+            enabled?: boolean;
+            /** @description Turn event types on or off on this channel */
+            events?: {
+                [key: string]: boolean;
+            };
         };
         CreateChannelBody: {
             /**
@@ -586,14 +585,13 @@ export interface components {
             /** @description Whether the cross-tenant notification routes are available */
             cross_tenant_notifications: boolean;
         };
-        Subscription: {
-            channel_type: string;
-            /** Format: date-time */
-            created_at: string;
-            event_type: string;
-            is_enabled: boolean;
-            tenant_id: string;
-            user_id: string;
+        TenantPreferencesBody: {
+            /** @description in_app, plus every other channel type the tenant uses and the user has a channel of. in_app is read-only. */
+            channels: {
+                [key: string]: components["schemas"]["ChannelPreferences"];
+            };
+            /** @description Whether anything from this tenant reaches the user's external channels. In-app notifications are not affected. */
+            enabled: boolean;
         };
         UnreadCountOutputBody: {
             /**
@@ -616,6 +614,14 @@ export interface components {
         UpdatePreferencesInputBody: {
             /** @description Turn the cross-tenant notification routes on or off */
             cross_tenant_notifications?: boolean;
+        };
+        UpdateTenantPreferencesInputBody: {
+            /** @description Changes per channel type. Only the given fields change. */
+            channels?: {
+                [key: string]: components["schemas"]["ChannelPreferencesPatch"];
+            };
+            /** @description Turn everything from this tenant on or off */
+            enabled?: boolean;
         };
         UserChannelView: {
             /**
@@ -1420,7 +1426,7 @@ export interface operations {
             };
         };
     };
-    "list-subscriptions": {
+    "get-tenant-preferences": {
         parameters: {
             query?: never;
             header?: never;
@@ -1438,7 +1444,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Subscription"][] | null;
+                    "application/json": components["schemas"]["TenantPreferencesBody"];
                 };
             };
             /** @description Error */
@@ -1452,62 +1458,30 @@ export interface operations {
             };
         };
     };
-    subscribe: {
+    "update-tenant-preferences": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Tenant ID */
                 tenant_id: string;
-                /** @description Tenant-specific event type identifier */
-                event_type: string;
-                /** @description Channel type to deliver via */
-                channel_type: "email" | "telegram" | "webhook";
             };
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantPreferencesInputBody"];
             };
-            /** @description Error */
-            default: {
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/json": components["schemas"]["TenantPreferencesBody"];
                 };
-            };
-        };
-    };
-    unsubscribe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant ID */
-                tenant_id: string;
-                /** @description Event type to unsubscribe from */
-                event_type: string;
-                /** @description Channel type */
-                channel_type: "email" | "telegram" | "webhook";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {

@@ -32,15 +32,19 @@ func TestInAppIsAlwaysOn(t *testing.T) {
 		}
 	})
 
-	t.Run("is not a channel: cannot be created, assigned or subscribed to", func(t *testing.T) {
-		for name, resp := range map[string]*http.Response{
-			"create":    e.userDo("POST", "/v1/me/channels", map[string]any{"channel_type": "in_app"}, "tok-alice"),
-			"assign":    e.userDo("PUT", "/v1/me/tenants/"+testTenantID+"/channels/in_app", map[string]any{"channel_id": 1}, "tok-alice"),
-			"subscribe": e.userDo("PUT", "/v1/me/tenants/"+testTenantID+"/subscriptions/follow/in_app", nil, "tok-alice"),
+	t.Run("is not a channel: cannot be created, assigned or configured", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			resp *http.Response
+			want int
+		}{
+			"create": {e.userDo("POST", "/v1/me/channels", map[string]any{"channel_type": "in_app"}, "tok-alice"), http.StatusUnprocessableEntity},
+			"assign": {e.userDo("PUT", "/v1/me/tenants/"+testTenantID+"/channels/in_app", map[string]any{"channel_id": 1}, "tok-alice"), http.StatusUnprocessableEntity},
+			"configure": {e.userDo("PATCH", "/v1/me/tenants/"+testTenantID+"/preferences",
+				map[string]any{"channels": map[string]any{"in_app": map[string]any{"events": map[string]bool{"follow": false}}}}, "tok-alice"), http.StatusBadRequest},
 		} {
-			resp.Body.Close()
-			if resp.StatusCode != http.StatusUnprocessableEntity {
-				t.Errorf("%s: want 422, got %d", name, resp.StatusCode)
+			tc.resp.Body.Close()
+			if tc.resp.StatusCode != tc.want {
+				t.Errorf("%s: want %d, got %d", name, tc.want, tc.resp.StatusCode)
 			}
 		}
 	})

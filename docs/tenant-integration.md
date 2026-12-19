@@ -84,7 +84,7 @@ Your page can call these routes directly if its origin is in `stream_origins`. R
 
 A notification has `id`, `event_type`, `payload`, `created_at`, `expires_at`, and `read_at` once read. In TypeScript, `listenbrainz.Notification` (one per tenant) types `payload` by `event_type`, so a `switch` on `event_type` narrows it, and a function generic over `K` in `Notification<K>` can look up a handler per event type without casts. Skip unknown `event_type`s so a new type doesn't break an older frontend.
 
-External channels are opt-in per user: `/v1/me/channels` to link one, `PUT /v1/me/tenants/{tenant}/channels/{channel_type}` to assign it, `PUT /v1/me/tenants/{tenant}/subscriptions/{event_type}/{channel_type}` to subscribe. In-app needs none of this.
+External channels are opt-in per user: `/v1/me/channels` to link one, `PUT /v1/me/tenants/{tenant}/channels/{channel_type}` to assign it, `PATCH /v1/me/tenants/{tenant}/preferences` to turn event types on or off per channel (`GET` on the same path shows them). In-app needs none of this.
 
 ## 4. Live updates
 

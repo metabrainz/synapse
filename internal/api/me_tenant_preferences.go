@@ -1,0 +1,199 @@
+package api
+
+import (
+	"context"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/metabrainz/synapse/internal/api/middleware"
+	"github.com/metabrainz/synapse/internal/channel"
+	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
+	"github.com/metabrainz/synapse/internal/store/usereventsubs"
+	"github.com/metabrainz/synapse/internal/store/usertenant"
+)
+
+type channelPreferences struct {
+	Enabled bool            `json:"enabled" doc:"Whether anything from this tenant reaches the user on this channel"`
+	Events  map[string]bool `json:"events" doc:"Whether each event type reaches the user on this channel, from their own choice or the event type's default"`
+}
+
+type tenantPreferencesBody struct {
+	Enabled  bool                          `json:"enabled" doc:"Whether anything from this tenant reaches the user's external channels. In-app notifications are not affected."`
+	Channels map[string]channelPreferences `json:"channels" doc:"in_app, plus every other channel type the tenant uses and the user has a channel of. in_app is read-only."`
+}
+
+type tenantPreferencesOutput struct {
+	Body tenantPreferencesBody
+}
+
+type tenantPreferencesInput struct {
+	TenantID string `path:"tenant_id" doc:"Tenant ID"`
+}
+
+// GET /v1/me/tenants/{tenant_id}/preferences
+
+func (h *meHandler) getTenantPreferences(ctx context.Context, input *tenantPreferencesInput) (*tenantPreferencesOutput, error) {
+	uid := middleware.UserFromContext(ctx)
+	if uid == "" {
+		return nil, huma.Error401Unauthorized("unauthenticated")
+	}
+	if !h.reg.HasTenant(input.TenantID) {
+		return nil, huma.Error404NotFound("tenant not found")
+	}
+	return h.tenantPreferences(ctx, uid, input.TenantID)
+}
+
+func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string) (*tenantPreferencesOutput, error) {
+	rows, err := h.subscriptions.ListByUserTenant(ctx, uid, tenantID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("load preferences failed")
+	}
+	owned, err := h.ownedChannelTypes(ctx, uid)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("load preferences failed")
+	}
+	byKey := make(map[[2]string]*usereventsubs.Subscription, len(rows))
+	for i := range rows {
+		byKey[[2]string{rows[i].EventType, rows[i].ChannelType}] = &rows[i]
+	}
+	// A missing switch row means on: switches only exist once the user turns something off.
+	switchOn := func(eventType, channelType string) bool {
+		row := byKey[[2]string{eventType, channelType}]
+		return row == nil || row.IsEnabled
+	}
+
+	body := tenantPreferencesBody{
+		Enabled:  switchOn(usereventsubs.All, usereventsubs.All),
+		Channels: map[string]channelPreferences{},
+	}
+	for _, et := range h.reg.EventTypes(tenantID) {
+		name := et.EventName()
+		for _, ch := range et.AllowedChannels() {
+			if ch == eventspec.ChannelInApp {
+				prefs := channelPreferencesFor(body.Channels, ch, true)
+				prefs.Events[name] = true
+				continue
+			}
+			if !channel.Subscribable(ch) || !owned[ch] {
+				continue
+			}
+			prefs := channelPreferencesFor(body.Channels, ch, switchOn(usereventsubs.All, ch))
+			prefs.Events[name] = usereventsubs.IsOn(byKey[[2]string{name, ch}], h.reg.DefaultChannels(tenantID, name), ch)
+		}
+	}
+	return &tenantPreferencesOutput{Body: body}, nil
+}
+
+func channelPreferencesFor(channels map[string]channelPreferences, ch string, enabled bool) channelPreferences {
+	prefs, ok := channels[ch]
+	if !ok {
+		prefs = channelPreferences{Enabled: enabled, Events: map[string]bool{}}
+		channels[ch] = prefs
+	}
+	return prefs
+}
+
+func (h *meHandler) ownedChannelTypes(ctx context.Context, uid string) (map[string]bool, error) {
+	channels, err := h.channels.ListByUser(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	owned := map[string]bool{}
+	for _, c := range channels {
+		owned[c.ChannelType] = owned[c.ChannelType] || c.IsActive
+	}
+	return owned, nil
+}
+
+// PATCH /v1/me/tenants/{tenant_id}/preferences
+
+type channelPreferencesPatch struct {
+	Enabled *bool           `json:"enabled,omitempty" doc:"Turn everything from this tenant on this channel on or off"`
+	Events  map[string]bool `json:"events,omitempty" doc:"Turn event types on or off on this channel"`
+}
+
+type updateTenantPreferencesInput struct {
+	TenantID string `path:"tenant_id" doc:"Tenant ID"`
+	Body     struct {
+		Enabled  *bool                              `json:"enabled,omitempty" doc:"Turn everything from this tenant on or off"`
+		Channels map[string]channelPreferencesPatch `json:"channels,omitempty" doc:"Changes per channel type. Only the given fields change."`
+	}
+}
+
+func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTenantPreferencesInput) (*tenantPreferencesOutput, error) {
+	uid := middleware.UserFromContext(ctx)
+	if uid == "" {
+		return nil, huma.Error401Unauthorized("unauthenticated")
+	}
+	tenantID := input.TenantID
+	if !h.reg.HasTenant(tenantID) {
+		return nil, huma.Error404NotFound("tenant not found")
+	}
+	owned, err := h.ownedChannelTypes(ctx, uid)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("update preferences failed")
+	}
+
+	row := func(eventType, channelType string, on bool) usereventsubs.Subscription {
+		return usereventsubs.Subscription{UserID: uid, TenantID: tenantID, EventType: eventType, ChannelType: channelType, IsEnabled: on}
+	}
+	var changes []usereventsubs.Subscription
+	if input.Body.Enabled != nil {
+		changes = append(changes, row(usereventsubs.All, usereventsubs.All, *input.Body.Enabled))
+	}
+	for ch, patch := range input.Body.Channels {
+		if ch == eventspec.ChannelInApp || !h.reg.HasChannelType(tenantID, ch) || !channel.Subscribable(ch) {
+			return nil, huma.Error400BadRequest("channel " + ch + " can't be configured for this tenant")
+		}
+		if !owned[ch] {
+			return nil, huma.Error409Conflict("no " + ch + " channel to configure; add one first")
+		}
+		if patch.Enabled != nil {
+			changes = append(changes, row(usereventsubs.All, ch, *patch.Enabled))
+		}
+		for eventType, on := range patch.Events {
+			if !h.reg.IsAllowed(tenantID, eventType, ch) {
+				return nil, huma.Error400BadRequest("event type " + eventType + " can't be sent on " + ch)
+			}
+			changes = append(changes, row(eventType, ch, on))
+		}
+	}
+	if err := h.subscriptions.UpsertBatch(ctx, changes); err != nil {
+		return nil, huma.Error500InternalServerError("update preferences failed")
+	}
+	for ch := range input.Body.Channels {
+		if err := h.assignOnlyChannel(ctx, uid, tenantID, ch); err != nil {
+			return nil, huma.Error500InternalServerError("update preferences failed")
+		}
+	}
+	return h.tenantPreferences(ctx, uid, tenantID)
+}
+
+// assignOnlyChannel routes the tenant to the user's channel of a type when they have exactly one and none
+// is assigned yet, so a setting that reads as on actually delivers. With several, the user picks one.
+func (h *meHandler) assignOnlyChannel(ctx context.Context, uid, tenantID, channelType string) error {
+	mappings, err := h.tenantMappings.ListByUser(ctx, uid, tenantID)
+	if err != nil {
+		return err
+	}
+	for _, m := range mappings {
+		if m.ChannelType == channelType {
+			return nil
+		}
+	}
+	channels, err := h.channels.ListByUser(ctx, uid)
+	if err != nil {
+		return err
+	}
+	var candidates []int64
+	for _, c := range channels {
+		if c.ChannelType == channelType && c.IsActive {
+			candidates = append(candidates, c.ID)
+		}
+	}
+	if len(candidates) != 1 {
+		return nil
+	}
+	return h.tenantMappings.Upsert(ctx, usertenant.Mapping{
+		UserID: uid, TenantID: tenantID, ChannelType: channelType, UserChannelID: candidates[0], IsEnabled: true,
+	})
+}

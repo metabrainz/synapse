@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestMeChannels(t *testing.T) {
@@ -207,77 +208,135 @@ func TestMeTenantChannels(t *testing.T) {
 	})
 }
 
-func TestMeSubscriptions(t *testing.T) {
+func TestMeTenantPreferences(t *testing.T) {
 	e := setup(t)
 
 	const token = "user-token-carol"
 	const userID = "carol"
 	e.stub.grant(token, userID)
+	path := "/v1/me/tenants/" + testTenantID + "/preferences"
 
-	tenantID := testTenantID
+	type channelPrefs struct {
+		Enabled bool            `json:"enabled"`
+		Events  map[string]bool `json:"events"`
+	}
+	type prefs struct {
+		Enabled  bool                    `json:"enabled"`
+		Channels map[string]channelPrefs `json:"channels"`
+	}
+	get := func() prefs {
+		var p prefs
+		decodeJSON(t, e.userDo("GET", path, nil, token), &p)
+		return p
+	}
+	patch := func(body map[string]any, want int) prefs {
+		t.Helper()
+		resp := e.userDo("PATCH", path, body, token)
+		if resp.StatusCode != want {
+			resp.Body.Close()
+			t.Fatalf("PATCH %v: want %d, got %d", body, want, resp.StatusCode)
+		}
+		var p prefs
+		decodeJSON(t, resp, &p)
+		return p
+	}
+	patchErr := func(body map[string]any, wantStatus int) {
+		t.Helper()
+		resp := e.userDo("PATCH", path, body, token)
+		resp.Body.Close()
+		if resp.StatusCode != wantStatus {
+			t.Fatalf("PATCH %v: want %d, got %d", body, wantStatus, resp.StatusCode)
+		}
+	}
+	dryRun := func() float64 {
+		var out map[string]any
+		decodeJSON(t, e.tenantDo("POST", "/v1/events?dry_run=true", map[string]any{
+			"recipients": []string{userID}, "event_type": "listen", "payload": testListenPayload(),
+		}, e.apiKey), &out)
+		n, _ := out["delivery_count"].(float64)
+		return n
+	}
+	waitDeliveries := func(want float64) {
+		t.Helper()
+		waitFor(t, 2*time.Second, func() bool { return dryRun() == want })
+	}
 
-	t.Run("list empty subscriptions", func(t *testing.T) {
-		resp := e.userDo("GET", "/v1/me/tenants/"+tenantID+"/subscriptions", nil, token)
-		var subs []map[string]any
-		decodeJSON(t, resp, &subs)
-		if len(subs) != 0 {
-			t.Fatalf("want 0 subs, got %d", len(subs))
+	t.Run("no channels: everything on, only in_app listed", func(t *testing.T) {
+		p := get()
+		if !p.Enabled {
+			t.Fatal("want tenant switch on by default")
+		}
+		if _, ok := p.Channels["in_app"]; !ok || len(p.Channels) != 1 {
+			t.Fatalf("want only in_app, got %v", p.Channels)
+		}
+		if !p.Channels["in_app"].Enabled || !p.Channels["in_app"].Events["follow"] {
+			t.Fatalf("want in_app on, got %v", p.Channels["in_app"])
 		}
 	})
 
-	t.Run("subscribe", func(t *testing.T) {
-		resp := e.userDo("PUT",
-			"/v1/me/tenants/"+tenantID+"/subscriptions/listen/webhook",
-			nil, token,
-		)
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent {
-			t.Fatalf("want 204, got %d", resp.StatusCode)
+	t.Run("channel the user lacks: 409", func(t *testing.T) {
+		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}},
+			http.StatusConflict)
+	})
+
+	t.Run("in_app, unknown channel or event: 400", func(t *testing.T) {
+		patchErr(map[string]any{"channels": map[string]any{"in_app": map[string]any{"enabled": false}}}, http.StatusBadRequest)
+		patchErr(map[string]any{"channels": map[string]any{"pigeon": map[string]any{"enabled": false}}}, http.StatusBadRequest)
+		e.userDo("POST", "/v1/me/channels", map[string]any{
+			"channel_type": "webhook", "label": "carol hook", "config": map[string]string{"url": "http://localhost:19999/sink"},
+		}, token).Body.Close()
+		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"nope": true}}}}, http.StatusBadRequest)
+		if p := get(); p.Channels["webhook"].Events["listen"] {
+			t.Fatal("a rejected PATCH must change nothing")
 		}
 	})
 
-	t.Run("list after subscribe", func(t *testing.T) {
-		resp := e.userDo("GET", "/v1/me/tenants/"+tenantID+"/subscriptions", nil, token)
-		var subs []map[string]any
-		decodeJSON(t, resp, &subs)
-		if len(subs) != 1 {
-			t.Fatalf("want 1 sub, got %d", len(subs))
-		}
-		if subs[0]["event_type"] != "listen" || subs[0]["channel_type"] != "webhook" {
-			t.Fatalf("unexpected sub: %v", subs[0])
-		}
-		if subs[0]["is_enabled"] != true {
-			t.Fatalf("want is_enabled=true, got %v", subs[0]["is_enabled"])
+	t.Run("unknown tenant: 404", func(t *testing.T) {
+		resp := e.userDo("GET", "/v1/me/tenants/nope/preferences", nil, token)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("want 404, got %d", resp.StatusCode)
 		}
 	})
 
-	t.Run("subscribe is idempotent", func(t *testing.T) {
-		resp := e.userDo("PUT",
-			"/v1/me/tenants/"+tenantID+"/subscriptions/listen/webhook",
-			nil, token,
-		)
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent {
-			t.Fatalf("want 204 on idempotent subscribe, got %d", resp.StatusCode)
+	t.Run("turning an event on lists it, assigns the only channel and delivers", func(t *testing.T) {
+		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
+		if wh := p.Channels["webhook"]; !wh.Enabled || !wh.Events["listen"] {
+			t.Fatalf("want webhook listen on, got %v", wh)
 		}
+		var mappings []map[string]any
+		decodeJSON(t, e.userDo("GET", "/v1/me/tenants/"+testTenantID+"/channels", nil, token), &mappings)
+		if len(mappings) != 1 {
+			t.Fatalf("want the webhook assigned, got %v", mappings)
+		}
+		waitDeliveries(1)
 	})
 
-	t.Run("unsubscribe", func(t *testing.T) {
-		resp := e.userDo("DELETE",
-			"/v1/me/tenants/"+tenantID+"/subscriptions/listen/webhook",
-			nil, token,
-		)
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent {
-			t.Fatalf("want 204, got %d", resp.StatusCode)
+	t.Run("channel switch off stops delivery but keeps the event choice", func(t *testing.T) {
+		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"enabled": false}}}, http.StatusOK)
+		if wh := p.Channels["webhook"]; wh.Enabled || !wh.Events["listen"] {
+			t.Fatalf("want channel off with listen kept, got %v", wh)
 		}
+		waitDeliveries(0)
+		patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"enabled": true}}}, http.StatusOK)
+		waitDeliveries(1)
+	})
 
-		list := e.userDo("GET", "/v1/me/tenants/"+tenantID+"/subscriptions", nil, token)
-		var subs []map[string]any
-		decodeJSON(t, list, &subs)
-		if len(subs) != 0 {
-			t.Fatalf("want 0 subs after unsubscribe, got %d", len(subs))
+	t.Run("tenant switch off stops delivery on every channel", func(t *testing.T) {
+		if p := patch(map[string]any{"enabled": false}, http.StatusOK); p.Enabled {
+			t.Fatal("want tenant switch off")
 		}
+		waitDeliveries(0)
+		patch(map[string]any{"enabled": true}, http.StatusOK)
+		waitDeliveries(1)
+	})
+
+	t.Run("event off", func(t *testing.T) {
+		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": false}}}}, http.StatusOK)
+		if p.Channels["webhook"].Events["listen"] {
+			t.Fatal("want listen off")
+		}
+		waitDeliveries(0)
 	})
 }
 
@@ -311,13 +370,13 @@ func TestMeFullFlow(t *testing.T) {
 		t.Fatalf("assign: want 204, got %d", assignResp.StatusCode)
 	}
 
-	subResp := e.userDo("PUT",
-		"/v1/me/tenants/"+tenantID+"/subscriptions/listen/webhook",
-		nil, token,
+	subResp := e.userDo("PATCH", "/v1/me/tenants/"+tenantID+"/preferences",
+		map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}},
+		token,
 	)
 	subResp.Body.Close()
-	if subResp.StatusCode != http.StatusNoContent {
-		t.Fatalf("subscribe: want 204, got %d", subResp.StatusCode)
+	if subResp.StatusCode != http.StatusOK {
+		t.Fatalf("subscribe: want 200, got %d", subResp.StatusCode)
 	}
 
 	// Wait for fanout cache to pick up the new subscription.
