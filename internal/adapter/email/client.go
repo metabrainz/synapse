@@ -16,6 +16,7 @@ type SendRequest struct {
 	To         string          `json:"to"`
 	Lang       string          `json:"lang,omitempty"`
 	Params     json.RawMessage `json:"params"`
+	MessageID  string          `json:"message_id,omitempty"`
 }
 
 // MailError is returned for non-OK responses from mb-mail-service.
