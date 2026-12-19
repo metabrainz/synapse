@@ -26,8 +26,8 @@ func New(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool} }
 
 // ListActiveForRecipients resolves active channels for many recipients in one query.
 // It is the DB fallback for the fanout; production resolves from the in-memory Cache.
-// Like ListActiveForEvent, it matches exact event types only (wildcard '*' subscriptions
-// are expanded by the cache layer, not here).
+// Rows with event_type '*' are the user's tenant and channel switches: when one is off, nothing is delivered
+// on the channels it covers.
 func (r *Repo) ListActiveForRecipients(ctx context.Context, tenantID, eventType string, recipients []string) ([]ActiveChannel, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT channel_mapping.user_id, u.username, channel.id, channel.channel_type, channel.config
@@ -44,7 +44,14 @@ func (r *Repo) ListActiveForRecipients(ctx context.Context, tenantID, eventType 
 		 WHERE channel_mapping.tenant_id  = $1
 		   AND channel_mapping.user_id    = ANY($3)
 		   AND channel_mapping.is_enabled = TRUE
-		   AND event_sub.is_enabled       = TRUE`,
+		   AND event_sub.is_enabled       = TRUE
+		   AND NOT EXISTS (
+		       SELECT 1 FROM user_event_subscriptions switched_off
+		       WHERE switched_off.user_id      = channel_mapping.user_id
+		         AND switched_off.tenant_id    = channel_mapping.tenant_id
+		         AND switched_off.event_type   = '*'
+		         AND switched_off.channel_type IN ('*', channel_mapping.channel_type)
+		         AND switched_off.is_enabled   = FALSE)`,
 		tenantID, eventType, recipients,
 	)
 	if err != nil {
@@ -72,7 +79,8 @@ type CacheEntry struct {
 }
 
 // ListAllForCache loads every active subscription with full routing context.
-// Gates 2 and 3 must be enabled. Gate 1 is filtered in the cache rebuild loop.
+// Gates 2 and 3 must be enabled, and the user's tenant and channel switches not off.
+// Gate 1 is filtered in the cache rebuild loop.
 func (r *Repo) ListAllForCache(ctx context.Context) ([]CacheEntry, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT channel_mapping.user_id, u.username, channel_mapping.tenant_id, event_sub.event_type,
@@ -87,7 +95,15 @@ func (r *Repo) ListAllForCache(ctx context.Context) ([]CacheEntry, error) {
 		  AND event_sub.tenant_id    = channel_mapping.tenant_id
 		  AND event_sub.channel_type = channel_mapping.channel_type
 		 WHERE channel_mapping.is_enabled = TRUE
-		   AND event_sub.is_enabled = TRUE`,
+		   AND event_sub.is_enabled = TRUE
+		   AND event_sub.event_type <> '*'
+		   AND NOT EXISTS (
+		       SELECT 1 FROM user_event_subscriptions switched_off
+		       WHERE switched_off.user_id      = channel_mapping.user_id
+		         AND switched_off.tenant_id    = channel_mapping.tenant_id
+		         AND switched_off.event_type   = '*'
+		         AND switched_off.channel_type IN ('*', channel_mapping.channel_type)
+		         AND switched_off.is_enabled   = FALSE)`,
 	)
 	if err != nil {
 		return nil, err
