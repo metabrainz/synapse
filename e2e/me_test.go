@@ -218,6 +218,7 @@ func TestMeTenantPreferences(t *testing.T) {
 
 	type channelPrefs struct {
 		Available bool            `json:"available"`
+		ChannelID *int64          `json:"channel_id"`
 		Enabled   bool            `json:"enabled"`
 		Events    map[string]bool `json:"events"`
 	}
@@ -250,6 +251,21 @@ func TestMeTenantPreferences(t *testing.T) {
 			t.Fatalf("PATCH %v: want %d %s, got %d %v", body, wantStatus, wantCode, resp.StatusCode, out)
 		}
 	}
+	addHook := func(label string) int64 {
+		var out map[string]any
+		decodeJSON(t, e.userDo("POST", "/v1/me/channels", map[string]any{
+			"channel_type": "webhook", "label": label, "config": map[string]string{"url": "http://localhost:19999/sink"},
+		}, token), &out)
+		return int64(out["id"].(float64))
+	}
+	routedHook := func() int64 {
+		id := get().Channels["webhook"].ChannelID
+		if id == nil {
+			return 0
+		}
+		return *id
+	}
+	var firstHook int64
 	dryRun := func() float64 {
 		var out map[string]any
 		decodeJSON(t, e.tenantDo("POST", "/v1/events?dry_run=true", map[string]any{
@@ -284,9 +300,7 @@ func TestMeTenantPreferences(t *testing.T) {
 	t.Run("in_app, unknown channel or event: 400 with a code", func(t *testing.T) {
 		patchErr(map[string]any{"channels": map[string]any{"in_app": map[string]any{"enabled": false}}}, http.StatusBadRequest, "channel_not_configurable")
 		patchErr(map[string]any{"channels": map[string]any{"pigeon": map[string]any{"enabled": false}}}, http.StatusBadRequest, "channel_not_configurable")
-		e.userDo("POST", "/v1/me/channels", map[string]any{
-			"channel_type": "webhook", "label": "carol hook", "config": map[string]string{"url": "http://localhost:19999/sink"},
-		}, token).Body.Close()
+		firstHook = addHook("carol hook")
 		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"nope": true}}}}, http.StatusBadRequest, "unknown_event_type")
 		if p := get(); p.Channels["webhook"].Events["listen"] {
 			t.Fatal("a rejected PATCH must change nothing")
@@ -302,15 +316,10 @@ func TestMeTenantPreferences(t *testing.T) {
 		}
 	})
 
-	t.Run("turning an event on lists it, assigns the only channel and delivers", func(t *testing.T) {
+	t.Run("turning an event on delivers to the user's channel without assigning one", func(t *testing.T) {
 		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
-		if wh := p.Channels["webhook"]; !wh.Available || !wh.Enabled || !wh.Events["listen"] {
-			t.Fatalf("want webhook available with listen on, got %v", wh)
-		}
-		var mappings []map[string]any
-		decodeJSON(t, e.userDo("GET", "/v1/me/tenants/"+testTenantID+"/channels", nil, token), &mappings)
-		if len(mappings) != 1 {
-			t.Fatalf("want the webhook assigned, got %v", mappings)
+		if wh := p.Channels["webhook"]; !wh.Available || !wh.Enabled || !wh.Events["listen"] || wh.ChannelID == nil || *wh.ChannelID != firstHook {
+			t.Fatalf("want webhook routed to %d with listen on, got %+v", firstHook, wh)
 		}
 		waitDeliveries(1)
 	})
@@ -331,6 +340,26 @@ func TestMeTenantPreferences(t *testing.T) {
 		}
 		waitDeliveries(0)
 		patch(map[string]any{"enabled": true}, http.StatusOK)
+		waitDeliveries(1)
+	})
+
+	t.Run("a second channel doesn't move delivery; deleting the routed one moves it to the next", func(t *testing.T) {
+		second := addHook("carol hook 2")
+		waitDeliveries(1)
+		if got := routedHook(); got != firstHook {
+			t.Fatalf("want delivery still on %d, got %d", firstHook, got)
+		}
+		e.userDo("DELETE", fmt.Sprintf("/v1/me/channels/%d", firstHook), nil, token).Body.Close()
+		waitDeliveries(1)
+		if got := routedHook(); got != second {
+			t.Fatalf("want delivery moved to %d, got %d", second, got)
+		}
+		e.userDo("DELETE", fmt.Sprintf("/v1/me/channels/%d", second), nil, token).Body.Close()
+		waitDeliveries(0)
+		if p := get(); p.Channels["webhook"].Available || p.Channels["webhook"].ChannelID != nil {
+			t.Fatalf("want webhook unavailable with no channel, got %+v", p.Channels["webhook"])
+		}
+		firstHook = addHook("carol hook 3")
 		waitDeliveries(1)
 	})
 

@@ -396,6 +396,11 @@ export interface components {
         ChannelPreferences: {
             /** @description Whether the user has a channel of this type. Its switches can only be changed when they do. */
             available: boolean;
+            /**
+             * Format: int64
+             * @description The user's channel this tenant's events use while this channel is on: the one they assigned, else their oldest of this type. Null for in_app and when they have none.
+             */
+            channel_id: number | null;
             /** @description Whether anything from this tenant reaches the user on this channel */
             enabled: boolean;
             /** @description Whether each event type reaches the user on this channel, from their own choice or the event type's default */

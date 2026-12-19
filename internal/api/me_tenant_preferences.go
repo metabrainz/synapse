@@ -9,11 +9,11 @@ import (
 	"github.com/metabrainz/synapse/internal/channel"
 	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 	"github.com/metabrainz/synapse/internal/store/usereventsubs"
-	"github.com/metabrainz/synapse/internal/store/usertenant"
 )
 
 type channelPreferences struct {
 	Available bool            `json:"available" doc:"Whether the user has a channel of this type. Its switches can only be changed when they do."`
+	ChannelID *int64          `json:"channel_id" doc:"The user's channel this tenant's events use while this channel is on: the one they assigned, else their oldest of this type. Null for in_app and when they have none."`
 	Enabled   bool            `json:"enabled" doc:"Whether anything from this tenant reaches the user on this channel"`
 	Events    map[string]bool `json:"events" doc:"Whether each event type reaches the user on this channel, from their own choice or the event type's default"`
 }
@@ -49,7 +49,7 @@ func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("load preferences failed")
 	}
-	owned, err := h.ownedChannelTypes(ctx, uid)
+	owned, routed, err := h.channelRoutes(ctx, uid, tenantID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("load preferences failed")
 	}
@@ -71,39 +71,59 @@ func (h *meHandler) tenantPreferences(ctx context.Context, uid, tenantID string)
 		name := et.EventName()
 		for _, ch := range et.AllowedChannels() {
 			if ch == eventspec.ChannelInApp {
-				prefs := channelPreferencesFor(body.Channels, ch, true, true)
+				prefs := channelPreferencesFor(body.Channels, ch, true, nil, true)
 				prefs.Events[name] = true
 				continue
 			}
 			if !channel.Subscribable(ch) {
 				continue
 			}
-			prefs := channelPreferencesFor(body.Channels, ch, owned[ch], switchOn(usereventsubs.All, ch))
+			prefs := channelPreferencesFor(body.Channels, ch, owned[ch], routed[ch], switchOn(usereventsubs.All, ch))
 			prefs.Events[name] = usereventsubs.IsOn(byKey[[2]string{name, ch}], h.reg.DefaultChannels(tenantID, name), ch)
 		}
 	}
 	return &tenantPreferencesOutput{Body: body}, nil
 }
 
-func channelPreferencesFor(channels map[string]channelPreferences, ch string, available, enabled bool) channelPreferences {
+func channelPreferencesFor(channels map[string]channelPreferences, ch string, available bool, channelID *int64, enabled bool) channelPreferences {
 	prefs, ok := channels[ch]
 	if !ok {
-		prefs = channelPreferences{Available: available, Enabled: enabled, Events: map[string]bool{}}
+		prefs = channelPreferences{Available: available, ChannelID: channelID, Enabled: enabled, Events: map[string]bool{}}
 		channels[ch] = prefs
 	}
 	return prefs
 }
 
-func (h *meHandler) ownedChannelTypes(ctx context.Context, uid string) (map[string]bool, error) {
+// channelRoutes reports which channel types the user has an active channel of, and which channel the
+// tenant's events go to per type, by the same rule fan-out uses.
+func (h *meHandler) channelRoutes(ctx context.Context, uid, tenantID string) (map[string]bool, map[string]*int64, error) {
 	channels, err := h.channels.ListByUser(ctx, uid)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	owned := map[string]bool{}
+	mappings, err := h.tenantMappings.ListByUser(ctx, uid, tenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	owned, active := map[string]bool{}, map[int64]bool{}
+	routed := map[string]*int64{}
 	for _, c := range channels {
-		owned[c.ChannelType] = owned[c.ChannelType] || c.IsActive
+		if !c.IsActive {
+			continue
+		}
+		owned[c.ChannelType], active[c.ID] = true, true
+		if oldest := routed[c.ChannelType]; oldest == nil || c.ID < *oldest {
+			routed[c.ChannelType] = &c.ID
+		}
 	}
-	return owned, nil
+	for _, m := range mappings {
+		if m.IsEnabled && active[m.UserChannelID] {
+			routed[m.ChannelType] = &m.UserChannelID
+		} else {
+			delete(routed, m.ChannelType)
+		}
+	}
+	return owned, routed, nil
 }
 
 // PATCH /v1/me/tenants/{tenant_id}/preferences
@@ -130,7 +150,7 @@ func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTe
 	if !h.reg.HasTenant(tenantID) {
 		return nil, errorWithCode(http.StatusNotFound, CodeTenantNotFound, "tenant not found")
 	}
-	owned, err := h.ownedChannelTypes(ctx, uid)
+	owned, _, err := h.channelRoutes(ctx, uid, tenantID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("update preferences failed")
 	}
@@ -162,40 +182,5 @@ func (h *meHandler) updateTenantPreferences(ctx context.Context, input *updateTe
 	if err := h.subscriptions.UpsertBatch(ctx, changes); err != nil {
 		return nil, huma.Error500InternalServerError("update preferences failed")
 	}
-	for ch := range input.Body.Channels {
-		if err := h.assignOnlyChannel(ctx, uid, tenantID, ch); err != nil {
-			return nil, huma.Error500InternalServerError("update preferences failed")
-		}
-	}
 	return h.tenantPreferences(ctx, uid, tenantID)
-}
-
-// assignOnlyChannel routes the tenant to the user's channel of a type when they have exactly one and none
-// is assigned yet, so a setting that reads as on actually delivers. With several, the user picks one.
-func (h *meHandler) assignOnlyChannel(ctx context.Context, uid, tenantID, channelType string) error {
-	mappings, err := h.tenantMappings.ListByUser(ctx, uid, tenantID)
-	if err != nil {
-		return err
-	}
-	for _, m := range mappings {
-		if m.ChannelType == channelType {
-			return nil
-		}
-	}
-	channels, err := h.channels.ListByUser(ctx, uid)
-	if err != nil {
-		return err
-	}
-	var candidates []int64
-	for _, c := range channels {
-		if c.ChannelType == channelType && c.IsActive {
-			candidates = append(candidates, c.ID)
-		}
-	}
-	if len(candidates) != 1 {
-		return nil
-	}
-	return h.tenantMappings.Upsert(ctx, usertenant.Mapping{
-		UserID: uid, TenantID: tenantID, ChannelType: channelType, UserChannelID: candidates[0], IsEnabled: true,
-	})
 }

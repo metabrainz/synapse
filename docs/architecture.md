@@ -92,7 +92,7 @@ Adding a new tenant or event type requires a code change and a redeploy. This is
 
 When the ingest consumer processes an event, three conditions must all pass for a delivery to be created:
 
-1. **Tenant-channel mapping** (`user_tenant_channel_mapping`) — has the user assigned an active channel of that type for this tenant?
+1. **Channel routing** — does the user have an active channel of that type? Events go to the one they assigned to the tenant in `user_tenant_channel_mapping`, else to their oldest active channel of the type.
 2. **Event subscription** (`user_event_subscriptions`) — has the user subscribed to this event type on that channel type? Rows with event type `*` are the user's switches rather than subscriptions: `*`/`*` turns the whole tenant off, `*`/`<channel_type>` one channel. Nothing is delivered on a channel while either is off.
 3. **Static registry** — is the `(tenant_id, event_type, channel_type)` combination declared in config? Applied last as a safeguard against stale cache entries referencing channel types removed from config.
 
