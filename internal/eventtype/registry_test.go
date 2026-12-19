@@ -51,3 +51,51 @@ func TestValidateRegistryRejectsDuplicateTenant(t *testing.T) {
 	}()
 	ValidateRegistry([]Tenant{{ID: "x"}, {ID: "x"}})
 }
+
+// defaultsEvent is a minimal event type with configurable default channels.
+type defaultsEvent []string
+
+func (defaultsEvent) EventName() string { return "follow" }
+func (defaultsEvent) AllowedChannels() []string {
+	return []string{eventspec.ChannelEmail, eventspec.ChannelInApp}
+}
+func (defaultsEvent) Schema() []byte              { return []byte(`{}`) }
+func (defaultsEvent) SchemaVersion() string       { return "1" }
+func (e defaultsEvent) DefaultChannels() []string { return e }
+
+func TestDefaultChannels(t *testing.T) {
+	reg := NewRegistry([]Tenant{{ID: "t", Events: []eventspec.EventType{defaultsEvent{eventspec.ChannelEmail}}}})
+	if got := reg.DefaultChannels("t", "follow"); len(got) != 1 || got[0] != eventspec.ChannelEmail {
+		t.Errorf("DefaultChannels = %v, want [email]", got)
+	}
+	if got := NewRegistry(KnownTenants).DefaultChannels("listenbrainz", "follow"); got != nil {
+		t.Errorf("an event type without DefaultChannels has none, got %v", got)
+	}
+
+	for name, defaults := range map[string]defaultsEvent{
+		"not allowed":      {"carrier_pigeon"},
+		"not subscribable": {eventspec.ChannelInApp},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Error("expected panic")
+				}
+			}()
+			ValidateRegistry([]Tenant{{ID: "t", Events: []eventspec.EventType{defaults}}})
+		})
+	}
+}
+
+// Fan-out doesn't deliver default channels yet, so no real event type may declare one.
+// Remove this once it does.
+func TestNoKnownEventTypeHasDefaults(t *testing.T) {
+	reg := NewRegistry(KnownTenants)
+	for _, tenant := range KnownTenants {
+		for _, et := range tenant.Events {
+			if got := reg.DefaultChannels(tenant.ID, et.EventName()); len(got) > 0 {
+				t.Errorf("%s/%s declares defaults %v before fan-out delivers them", tenant.ID, et.EventName(), got)
+			}
+		}
+	}
+}

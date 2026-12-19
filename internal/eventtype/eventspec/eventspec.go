@@ -16,6 +16,12 @@ type TelegramRenderer interface {
 	Telegram() string
 }
 
+// DefaultChanneler is implemented by events that some subscribable channels reach by default.
+// A user's own subscription row for the channel always wins; the default applies only without one.
+type DefaultChanneler interface {
+	DefaultChannels() []string
+}
+
 // Channel constants for use in AllowedChannels() returns and registry checks.
 const (
 	ChannelWebhook  = "webhook"

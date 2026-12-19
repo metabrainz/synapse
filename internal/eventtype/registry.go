@@ -8,6 +8,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 
+	"github.com/metabrainz/synapse/internal/channel"
 	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 	"github.com/metabrainz/synapse/internal/eventtype/listenbrainz"
 )
@@ -81,6 +82,14 @@ func ValidateRegistry(tenants []Tenant) {
 			if len(event.Schema()) == 0 {
 				panic(fmt.Sprintf("eventtype: [%s/%s] Schema() is empty", tenant.ID, name))
 			}
+			for _, ch := range defaultChannels(event) {
+				if !slices.Contains(event.AllowedChannels(), ch) {
+					panic(fmt.Sprintf("eventtype: [%s/%s] default channel %q is not allowed", tenant.ID, name, ch))
+				}
+				if !channel.Subscribable(ch) {
+					panic(fmt.Sprintf("eventtype: [%s/%s] default channel %q is not subscribable", tenant.ID, name, ch))
+				}
+			}
 			for _, channel := range event.AllowedChannels() {
 				if channel == eventspec.ChannelTelegram {
 					tr, ok := event.(eventspec.TelegramRenderer)
@@ -120,6 +129,22 @@ func (r *Registry) IsAllowed(tenantID, eventType, channelType string) bool {
 		return false
 	}
 	return slices.Contains(event.AllowedChannels(), channelType)
+}
+
+// DefaultChannels returns the subscribable channels an event type reaches without a subscription row.
+func (r *Registry) DefaultChannels(tenantID, eventType string) []string {
+	event, ok := r.Lookup(tenantID, eventType)
+	if !ok {
+		return nil
+	}
+	return defaultChannels(event)
+}
+
+func defaultChannels(event eventspec.EventType) []string {
+	if d, ok := event.(eventspec.DefaultChanneler); ok {
+		return d.DefaultChannels()
+	}
+	return nil
 }
 
 func (r *Registry) AllowedChannels(tenantID, eventType string) []string {
