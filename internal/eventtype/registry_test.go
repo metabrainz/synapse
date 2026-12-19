@@ -21,8 +21,8 @@ func TestNewRegistryFromKnownTenants(t *testing.T) {
 	if reg.IsAllowed("listenbrainz", "listen", "carrier_pigeon") {
 		t.Error("listen should not allow carrier_pigeon")
 	}
-	if got := len(reg.EventTypes("listenbrainz")); got != 12 {
-		t.Errorf("EventTypes = %d, want 12", got)
+	if got := len(reg.EventTypes("listenbrainz")); got != 13 {
+		t.Errorf("EventTypes = %d, want 13", got)
 	}
 	if _, ok := reg.Lookup("listenbrainz", "listen"); !ok {
 		t.Error("Lookup listen failed")

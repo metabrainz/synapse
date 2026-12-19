@@ -4,6 +4,12 @@
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
 
+class AccountStatusEvent(TypedDict):
+    outcome: Literal['paused', 'unpaused']
+    subject_id: Literal['account']
+    url: NotRequired[str]
+
+
 class Actor(TypedDict):
     url: str
     username: str
@@ -142,6 +148,7 @@ class CritiqueBrainzReviewEvent(TypedDict):
 
 
 class ListenbrainzEvents(TypedDict):
+    account_status: AccountStatusEvent
     cb_review: CritiqueBrainzReviewEvent
     data_export: DataExportEvent
     follow: FollowEvent

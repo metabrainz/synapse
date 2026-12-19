@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AccountStatusEvent",
+  "description": "A ListenBrainz admin paused or unpaused the user's account. A paused account doesn't accept listens.",
+  "type": "object",
+  "required": ["subject_id", "outcome"],
+  "properties": {
+    "subject_id": {
+      "description": "Always account, so an unpause can be matched to the pause before it.",
+      "const": "account"
+    },
+    "outcome": { "enum": ["paused", "unpaused"] },
+    "url": { "description": "Where the user can contact us about a pause", "type": "string", "minLength": 1 }
+  },
+  "if": { "properties": { "outcome": { "const": "paused" } } },
+  "then": { "required": ["url"] },
+  "additionalProperties": false
+}

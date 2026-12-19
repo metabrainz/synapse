@@ -17,4 +17,5 @@ var All = []eventspec.EventType{
 	ListensImport,
 	DataExport,
 	ListensDelete,
+	AccountStatus,
 }

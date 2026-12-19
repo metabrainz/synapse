@@ -120,6 +120,10 @@ func TestEvents(t *testing.T) {
 			et:   ListensDelete,
 			good: `{"subject_id":"77310","outcome":"completed"}`,
 		},
+		{
+			et:   AccountStatus,
+			good: `{"subject_id":"account","outcome":"paused","url":"https://metabrainz.org/contact"}`,
+		},
 	}
 
 	for _, tc := range cases {
@@ -244,6 +248,7 @@ func TestSharedEntities(t *testing.T) {
 func TestTaskEvents(t *testing.T) {
 	sync := compile(t, ListensSync)
 	export := compile(t, DataExport)
+	account := compile(t, AccountStatus)
 	const spotify = `"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"url":"u",`
 
 	good := map[*jsonschema.Schema][]string{
@@ -255,22 +260,28 @@ func TestTaskEvents(t *testing.T) {
 		export: {
 			`{"subject_id":"4822","outcome":"failed","reason":"internal_error","url":"u"}`,
 		},
+		account: {
+			`{"subject_id":"account","outcome":"unpaused"}`,
+		},
 	}
 	bad := map[string]struct {
 		schema  *jsonschema.Schema
 		payload string
 	}{
-		"sync without service":    {sync, `{"subject_id":"spotify","url":"u","outcome":"completed"}`},
-		"sync without url":        {sync, `{"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"outcome":"completed"}`},
-		"export without url":      {export, `{"subject_id":"4821","outcome":"completed"}`},
-		"unknown outcome":         {sync, `{` + spotify + `"outcome":"cancelled"}`},
-		"reason not a code":       {sync, `{` + spotify + `"outcome":"failed","reason":"Spotify revoked access"}`},
-		"negative count":          {sync, `{` + spotify + `"outcome":"completed","counts":{"imported":-1}}`},
-		"expires_at as a string":  {export, `{"subject_id":"4821","outcome":"completed","url":"u","expires_at":"2027-01-16"}`},
-		"service without name":    {sync, `{"subject_id":"spotify","service":{"id":"spotify"},"url":"u","outcome":"completed"}`},
-		"empty subject_id":        {export, `{"subject_id":"","outcome":"completed","url":"u"}`},
-		"unknown field":           {export, `{"subject_id":"4821","outcome":"completed","url":"u","message":"m"}`},
-		"actor on a system event": {export, `{"subject_id":"4821","outcome":"completed","url":"u","actor":{"username":"u","url":"u"}}`},
+		"sync without service":         {sync, `{"subject_id":"spotify","url":"u","outcome":"completed"}`},
+		"sync without url":             {sync, `{"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"outcome":"completed"}`},
+		"export without url":           {export, `{"subject_id":"4821","outcome":"completed"}`},
+		"unknown outcome":              {sync, `{` + spotify + `"outcome":"cancelled"}`},
+		"reason not a code":            {sync, `{` + spotify + `"outcome":"failed","reason":"Spotify revoked access"}`},
+		"negative count":               {sync, `{` + spotify + `"outcome":"completed","counts":{"imported":-1}}`},
+		"expires_at as a string":       {export, `{"subject_id":"4821","outcome":"completed","url":"u","expires_at":"2027-01-16"}`},
+		"service without name":         {sync, `{"subject_id":"spotify","service":{"id":"spotify"},"url":"u","outcome":"completed"}`},
+		"empty subject_id":             {export, `{"subject_id":"","outcome":"completed","url":"u"}`},
+		"unknown field":                {export, `{"subject_id":"4821","outcome":"completed","url":"u","message":"m"}`},
+		"paused without url":           {account, `{"subject_id":"account","outcome":"paused"}`},
+		"account with a task outcome":  {account, `{"subject_id":"account","outcome":"completed"}`},
+		"account with another subject": {account, `{"subject_id":"4821","outcome":"unpaused"}`},
+		"actor on a system event":      {export, `{"subject_id":"4821","outcome":"completed","url":"u","actor":{"username":"u","url":"u"}}`},
 	}
 	for s, payloads := range good {
 		for _, p := range payloads {

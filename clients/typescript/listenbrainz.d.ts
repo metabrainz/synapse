@@ -64,6 +64,7 @@ export type ListensSyncEvent = Task & {
 };
 
 export interface ListenbrainzEvents {
+  account_status: AccountStatusEvent;
   cb_review: CritiqueBrainzReviewEvent;
   data_export: DataExportEvent;
   follow: FollowEvent;
@@ -76,6 +77,20 @@ export interface ListenbrainzEvents {
   recording_pin: RecordingPinEvent;
   recording_recommendation: RecordingRecommendationEvent;
   thanks: ThanksEvent;
+}
+/**
+ * A ListenBrainz admin paused or unpaused the user's account. A paused account doesn't accept listens.
+ */
+export interface AccountStatusEvent {
+  outcome: "paused" | "unpaused";
+  /**
+   * Always account, so an unpause can be matched to the pause before it.
+   */
+  subject_id: "account";
+  /**
+   * Where the user can contact us about a pause
+   */
+  url?: string;
 }
 export interface CritiqueBrainzReviewEvent {
   actor: Actor;
