@@ -15,9 +15,10 @@ type listensSyncEvent struct{}
 
 func (listensSyncEvent) EventName() string { return "listens_sync" }
 func (listensSyncEvent) AllowedChannels() []string {
-	return []string{eventspec.ChannelInApp}
+	return []string{eventspec.ChannelInApp, eventspec.ChannelEmail}
 }
-func (listensSyncEvent) SchemaVersion() string { return "1" }
-func (listensSyncEvent) Schema() []byte        { return listensSyncSchema }
+func (listensSyncEvent) DefaultChannels() []string { return []string{eventspec.ChannelEmail} }
+func (listensSyncEvent) SchemaVersion() string     { return "1" }
+func (listensSyncEvent) Schema() []byte            { return listensSyncSchema }
 
 var ListensSync = listensSyncEvent{}

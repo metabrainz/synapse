@@ -192,3 +192,41 @@ func TestTransformPayload_UnknownEvent(t *testing.T) {
 		t.Fatalf("expected permanent error, got %v", err)
 	}
 }
+
+func TestTransformTaskEmails(t *testing.T) {
+	ctx := transformContext{ToName: "ansh", NotificationSettingsURL: "https://listenbrainz.org/settings/notifications"}
+	for name, tc := range map[string]struct {
+		eventType, payload, wantTemplate string
+		want                             map[string]any
+	}{
+		"export completed": {"data_export",
+			`{"subject_id":"7","outcome":"completed","url":"https://listenbrainz.org/settings/export/","expires_at":1798156800}`,
+			"task", map[string]any{"to_name": "ansh", "event_type": "data_export", "outcome": "completed",
+				"url": "https://listenbrainz.org/settings/export/", "expires_on": "25 December 2026",
+				"notification_settings_url": "https://listenbrainz.org/settings/notifications"}},
+		"spotify token expiring": {"listens_sync",
+			`{"subject_id":"spotify","service":{"id":"spotify","name":"Spotify"},"outcome":"warning","reason":"token_expiring","url":"https://listenbrainz.org/settings/music-services/details/","expires_at":1798156800}`,
+			"task", map[string]any{"event_type": "listens_sync", "outcome": "warning", "reason": "token_expiring",
+				"service_id": "spotify", "service_name": "Spotify", "expires_on": "25 December 2026"}},
+		"account paused": {"account_status",
+			`{"subject_id":"account","outcome":"paused","url":"https://metabrainz.org/contact"}`,
+			"account-status", map[string]any{"to_name": "ansh", "outcome": "paused", "url": "https://metabrainz.org/contact"}},
+		"failed export stays in-app": {"data_export", `{"subject_id":"8","outcome":"failed","url":"https://listenbrainz.org/settings/export/"}`, "", nil},
+		"sync retrying stays in-app": {"listens_sync", `{"subject_id":"spotify","outcome":"failed"}`, "", nil},
+	} {
+		templateID, params, err := transformPayload(tc.eventType, json.RawMessage(tc.payload), ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if templateID != tc.wantTemplate {
+			t.Fatalf("%s: template %q, want %q", name, templateID, tc.wantTemplate)
+		}
+		var got map[string]any
+		_ = json.Unmarshal(params, &got)
+		for k, v := range tc.want {
+			if got[k] != v {
+				t.Errorf("%s: params[%q] = %v, want %v", name, k, got[k], v)
+			}
+		}
+	}
+}

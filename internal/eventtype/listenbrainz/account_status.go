@@ -15,9 +15,10 @@ type accountStatusEvent struct{}
 
 func (accountStatusEvent) EventName() string { return "account_status" }
 func (accountStatusEvent) AllowedChannels() []string {
-	return []string{eventspec.ChannelInApp}
+	return []string{eventspec.ChannelInApp, eventspec.ChannelEmail}
 }
-func (accountStatusEvent) SchemaVersion() string { return "1" }
-func (accountStatusEvent) Schema() []byte        { return accountStatusSchema }
+func (accountStatusEvent) DefaultChannels() []string { return []string{eventspec.ChannelEmail} }
+func (accountStatusEvent) SchemaVersion() string     { return "1" }
+func (accountStatusEvent) Schema() []byte            { return accountStatusSchema }
 
 var AccountStatus = accountStatusEvent{}

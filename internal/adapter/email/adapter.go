@@ -71,6 +71,9 @@ func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 	if err != nil {
 		return fmt.Errorf("email: transform payload: %w", err)
 	}
+	if templateID == "" {
+		return nil
+	}
 
 	return a.client.SendSingle(ctx, SendRequest{
 		TemplateID: templateID,
