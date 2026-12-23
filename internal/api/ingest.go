@@ -73,7 +73,7 @@ func (h *ingestHandler) handle(ctx context.Context, input *ingestInput) (*ingest
 	}
 
 	if input.DryRun {
-		count, err := h.fan.Preview(ctx, tenant.ID, input.Body.EventType, recipients)
+		count, err := h.fan.Preview(ctx, tenant.ID, input.Body.EventType, json.RawMessage(input.Body.Payload), recipients)
 		if err != nil {
 			return nil, huma.Error500InternalServerError("fanout preview failed")
 		}

@@ -1,5 +1,7 @@
 package eventspec
 
+import "encoding/json"
+
 // EventType is the core contract every event must satisfy.
 // Adapter-specific capabilities are separate optional interfaces (e.g. TelegramRenderer)
 // so that adding a new adapter never requires touching existing event files.
@@ -14,6 +16,12 @@ type EventType interface {
 // Telegram() must return a non-empty Go template string; ValidateRegistry enforces this.
 type TelegramRenderer interface {
 	Telegram() string
+}
+
+// EmailRenderer is implemented by events that build their own email. ok is false
+// when this payload sends no email; fan-out then skips the email channel.
+type EmailRenderer interface {
+	Email(payload json.RawMessage) (templateID string, params map[string]any, ok bool)
 }
 
 // DefaultChanneler is implemented by events that some subscribable channels reach by default.

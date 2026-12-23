@@ -37,6 +37,7 @@ func Build(ctx context.Context, opts Options) error {
 			opts.MailService.URL,
 			opts.MailService.TenantFrom,
 			opts.MailService.TenantNotificationSettingsURL,
+			opts.Registry,
 		)
 	}
 

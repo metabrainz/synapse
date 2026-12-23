@@ -77,3 +77,24 @@ func TestDefaultChannelsDeliver(t *testing.T) {
 		t.Fatalf("master back on: want 1, got %v", n)
 	}
 }
+
+func TestOnlySomeOutcomesAreEmailed(t *testing.T) {
+	e := setup(t)
+	e.mustExec(`INSERT INTO users (id) VALUES ('ansh')`)
+	e.mustExec(`INSERT INTO user_channels (user_id, channel_type, config) VALUES ('ansh', 'email', '{"to": "ansh@example.com"}')`)
+	deliveries := func(outcome string) float64 {
+		var out map[string]any
+		decodeJSON(t, e.tenantDo("POST", "/v1/events?dry_run=true", map[string]any{
+			"recipients": []string{"ansh"}, "event_type": "data_export",
+			"payload": map[string]any{"subject_id": "1", "outcome": outcome, "url": "https://listenbrainz.org/settings/export/"},
+		}, e.apiKey), &out)
+		n, _ := out["delivery_count"].(float64)
+		return n
+	}
+	if n := deliveries("completed"); n != 2 { // in-app and email
+		t.Fatalf("completed export: want 2 deliveries, got %v", n)
+	}
+	if n := deliveries("failed"); n != 1 { // in-app only
+		t.Fatalf("failed export: want 1 delivery, got %v", n)
+	}
+}

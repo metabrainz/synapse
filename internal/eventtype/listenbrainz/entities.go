@@ -4,7 +4,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 )
 
 //go:embed entities.json
@@ -71,4 +73,34 @@ func refs(schema []byte) []string {
 		names = append(names, part[:strings.IndexAny(part, `"/`)])
 	}
 	return names
+}
+
+// taskEmail emails only the outcomes ListenBrainz emailed before Synapse; the rest stay in-app.
+func taskEmail(eventType, templateID string, payload json.RawMessage, emailed ...string) (string, map[string]any, bool) {
+	var t struct {
+		Outcome string `json:"outcome"`
+		Reason  string `json:"reason"`
+		URL     string `json:"url"`
+		Service *struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"service"`
+		Counts    map[string]int64 `json:"counts"`
+		ExpiresAt int64            `json:"expires_at"`
+	}
+	if json.Unmarshal(payload, &t) != nil || !slices.Contains(emailed, t.Outcome) {
+		return "", nil, false
+	}
+	params := map[string]any{"event_type": eventType, "outcome": t.Outcome, "reason": t.Reason, "url": t.URL}
+	if t.Service != nil {
+		params["service_id"], params["service_name"] = t.Service.ID, t.Service.Name
+	}
+	if t.Counts != nil {
+		params["counts"] = t.Counts
+	}
+	if t.ExpiresAt != 0 {
+		// shortcut: English dates; format per language in mb-mail-service once emails have a language.
+		params["expires_on"] = time.Unix(t.ExpiresAt, 0).UTC().Format("2 January 2006")
+	}
+	return templateID, params, true
 }

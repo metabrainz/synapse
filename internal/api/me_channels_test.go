@@ -29,7 +29,7 @@ func (noopUsers) Upsert(context.Context, string, string) error { return nil }
 // The channels repo is nil, so a request that reached the store would panic.
 func TestCreateChannelRejectsEmail(t *testing.T) {
 	saved := adapter.Registry
-	adapter.Registry = map[adapter.ChannelType]adapter.Adapter{adapter.Email: email.New("http://mail.invalid", nil, nil)}
+	adapter.Registry = map[adapter.ChannelType]adapter.Adapter{adapter.Email: email.New("http://mail.invalid", nil, nil, nil)}
 	t.Cleanup(func() { adapter.Registry = saved })
 
 	r := chi.NewRouter()

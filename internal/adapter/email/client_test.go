@@ -107,7 +107,7 @@ func TestSendSingle_500_Transient(t *testing.T) {
 }
 
 func TestValidateConfig(t *testing.T) {
-	a := New("http://localhost:3000", nil, nil)
+	a := New("http://localhost:3000", nil, nil, nil)
 
 	tests := []struct {
 		name    string

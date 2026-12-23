@@ -7,6 +7,8 @@ import (
 	"net/mail"
 	"strings"
 
+	"github.com/metabrainz/synapse/internal/eventtype"
+	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 	"github.com/metabrainz/synapse/internal/fanout"
 )
 
@@ -19,13 +21,15 @@ type Adapter struct {
 	client                     *Client
 	tenantFrom                 map[string]string
 	tenantNotificationSettings map[string]string
+	registry                   *eventtype.Registry
 }
 
-func New(baseURL string, tenantFrom, tenantNotificationSettings map[string]string) *Adapter {
+func New(baseURL string, tenantFrom, tenantNotificationSettings map[string]string, registry *eventtype.Registry) *Adapter {
 	return &Adapter{
 		client:                     NewClient(baseURL),
 		tenantFrom:                 tenantFrom,
 		tenantNotificationSettings: tenantNotificationSettings,
+		registry:                   registry,
 	}
 }
 
@@ -63,11 +67,15 @@ func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 		lang = "en"
 	}
 
+	var renderer eventspec.EmailRenderer
+	if et, ok := a.lookup(msg.TenantID, msg.EventType); ok {
+		renderer, _ = et.(eventspec.EmailRenderer)
+	}
 	templateID, params, err := transformPayload(msg.EventType, msg.Payload, transformContext{
 		TenantID:                msg.TenantID,
 		ToName:                  msg.Username,
 		NotificationSettingsURL: a.tenantNotificationSettings[msg.TenantID],
-	})
+	}, renderer)
 	if err != nil {
 		return fmt.Errorf("email: transform payload: %w", err)
 	}
@@ -83,6 +91,13 @@ func (a *Adapter) Deliver(ctx context.Context, msg fanout.WorkerMessage) error {
 		Params:     params,
 		MessageID:  messageID,
 	})
+}
+
+func (a *Adapter) lookup(tenantID, eventType string) (eventspec.EventType, bool) {
+	if a.registry == nil {
+		return nil, false
+	}
+	return a.registry.Lookup(tenantID, eventType)
 }
 
 // messageID names the email after its delivery, on the sender's domain. Without one, mb-mail-service makes

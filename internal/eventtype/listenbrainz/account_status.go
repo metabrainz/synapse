@@ -2,6 +2,7 @@ package listenbrainz
 
 import (
 	_ "embed"
+	"encoding/json"
 
 	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 )
@@ -20,5 +21,9 @@ func (accountStatusEvent) AllowedChannels() []string {
 func (accountStatusEvent) DefaultChannels() []string { return []string{eventspec.ChannelEmail} }
 func (accountStatusEvent) SchemaVersion() string     { return "1" }
 func (accountStatusEvent) Schema() []byte            { return accountStatusSchema }
+
+func (accountStatusEvent) Email(payload json.RawMessage) (string, map[string]any, bool) {
+	return taskEmail("account_status", "account-status", payload, "paused", "unpaused")
+}
 
 var AccountStatus = accountStatusEvent{}

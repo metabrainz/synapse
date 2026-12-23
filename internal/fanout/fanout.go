@@ -13,6 +13,7 @@ import (
 
 	"github.com/metabrainz/synapse/internal/channel"
 	"github.com/metabrainz/synapse/internal/eventtype"
+	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 	"github.com/metabrainz/synapse/internal/live"
 	"github.com/metabrainz/synapse/internal/store"
 	"github.com/metabrainz/synapse/internal/store/deliveries"
@@ -88,8 +89,8 @@ func (f *Fanout) WithExpiry(e Expiry) *Fanout {
 
 // Preview returns the number of channels that would receive this event
 // without writing anything — used by the dry_run ingest path.
-func (f *Fanout) Preview(ctx context.Context, tenantID, eventType string, recipients []string) (int, error) {
-	channels, err := f.resolve(ctx, tenantID, eventType, recipients)
+func (f *Fanout) Preview(ctx context.Context, tenantID, eventType string, payload json.RawMessage, recipients []string) (int, error) {
+	channels, err := f.resolve(ctx, tenantID, eventType, payload, recipients)
 	if err != nil {
 		return 0, err
 	}
@@ -97,12 +98,15 @@ func (f *Fanout) Preview(ctx context.Context, tenantID, eventType string, recipi
 }
 
 // resolve returns the recipients' allowed subscribed channels plus the channels enabled for everyone.
-func (f *Fanout) resolve(ctx context.Context, tenantID, eventType string, recipients []string) ([]subscriptions.ActiveChannel, error) {
+func (f *Fanout) resolve(ctx context.Context, tenantID, eventType string, payload json.RawMessage, recipients []string) ([]subscriptions.ActiveChannel, error) {
 	subs, err := f.subs.ListActiveForRecipients(ctx, tenantID, eventType, recipients)
 	if err != nil {
 		return nil, fmt.Errorf("list subscriptions: %w", err)
 	}
 	allowed := f.reg.AllowedChannels(tenantID, eventType)
+	if !f.sendsEmail(tenantID, eventType, payload) {
+		allowed = slices.DeleteFunc(slices.Clone(allowed), func(ch string) bool { return ch == eventspec.ChannelEmail })
+	}
 	return withEveryoneChannels(filterAllowed(subs, allowed), recipients, allowed), nil
 }
 
@@ -148,7 +152,7 @@ func (f *Fanout) FanBatch(ctx context.Context, q store.Querier, evs []events.Eve
 	seen := map[InboxRecipient]struct{}{}
 	now := time.Now()
 	for _, ev := range evs {
-		subs, err := f.resolve(ctx, ev.TenantID, ev.EventType, ev.Recipients)
+		subs, err := f.resolve(ctx, ev.TenantID, ev.EventType, ev.Payload, ev.Recipients)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -213,6 +217,20 @@ func (f *Fanout) FanBatch(ctx context.Context, q store.Querier, evs []events.Eve
 	}
 
 	return len(targets) + len(inbox), recipients, nil
+}
+
+// sendsEmail is false when the event type builds its own email and this payload has none.
+func (f *Fanout) sendsEmail(tenantID, eventType string, payload json.RawMessage) bool {
+	et, ok := f.reg.Lookup(tenantID, eventType)
+	if !ok {
+		return true
+	}
+	r, ok := et.(eventspec.EmailRenderer)
+	if !ok {
+		return true
+	}
+	_, _, emails := r.Email(payload)
+	return emails
 }
 
 // withEveryoneChannels adds one result per recipient for each channel enabled for

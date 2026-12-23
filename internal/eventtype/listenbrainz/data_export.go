@@ -2,6 +2,7 @@ package listenbrainz
 
 import (
 	_ "embed"
+	"encoding/json"
 
 	"github.com/metabrainz/synapse/internal/eventtype/eventspec"
 )
@@ -20,5 +21,9 @@ func (dataExportEvent) AllowedChannels() []string {
 func (dataExportEvent) DefaultChannels() []string { return []string{eventspec.ChannelEmail} }
 func (dataExportEvent) SchemaVersion() string     { return "1" }
 func (dataExportEvent) Schema() []byte            { return dataExportSchema }
+
+func (dataExportEvent) Email(payload json.RawMessage) (string, map[string]any, bool) {
+	return taskEmail("data_export", "task", payload, "completed")
+}
 
 var DataExport = dataExportEvent{}
