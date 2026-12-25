@@ -12,20 +12,20 @@ func TestNewRegistryFromKnownTenants(t *testing.T) {
 	if !reg.HasTenant("listenbrainz") {
 		t.Fatal("expected listenbrainz tenant")
 	}
-	if !reg.Has("listenbrainz", "listen") {
-		t.Error("expected listen event registered")
+	if !reg.Has("listenbrainz", "recording_pin") {
+		t.Error("expected recording_pin event registered")
 	}
-	if !reg.IsAllowed("listenbrainz", "listen", "telegram") {
-		t.Error("listen should allow telegram")
+	if !reg.IsAllowed("listenbrainz", "recording_pin", "telegram") {
+		t.Error("recording_pin should allow telegram")
 	}
-	if reg.IsAllowed("listenbrainz", "listen", "carrier_pigeon") {
-		t.Error("listen should not allow carrier_pigeon")
+	if reg.IsAllowed("listenbrainz", "recording_pin", "carrier_pigeon") {
+		t.Error("recording_pin should not allow carrier_pigeon")
 	}
-	if got := len(reg.EventTypes("listenbrainz")); got != 13 {
-		t.Errorf("EventTypes = %d, want 13", got)
+	if got := len(reg.EventTypes("listenbrainz")); got != 12 {
+		t.Errorf("EventTypes = %d, want 12", got)
 	}
-	if _, ok := reg.Lookup("listenbrainz", "listen"); !ok {
-		t.Error("Lookup listen failed")
+	if _, ok := reg.Lookup("listenbrainz", "recording_pin"); !ok {
+		t.Error("Lookup recording_pin failed")
 	}
 	if _, ok := reg.Lookup("listenbrainz", "nope"); ok {
 		t.Error("Lookup of unknown event should fail")

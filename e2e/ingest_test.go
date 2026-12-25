@@ -15,7 +15,7 @@ func TestIngestRequiresAuth(t *testing.T) {
 	e := setup(t)
 
 	resp := e.do("POST", "/v1/events",
-		map[string]any{"recipients": []string{"u"}, "event_type": "listen"},
+		map[string]any{"recipients": []string{"u"}, "event_type": "recording_pin"},
 		nil,
 	)
 	defer resp.Body.Close()
@@ -24,7 +24,7 @@ func TestIngestRequiresAuth(t *testing.T) {
 	}
 
 	resp2 := e.do("POST", "/v1/events",
-		map[string]any{"recipients": []string{"u"}, "event_type": "listen"},
+		map[string]any{"recipients": []string{"u"}, "event_type": "recording_pin"},
 		map[string]string{"Authorization": "Bearer wrong-key"},
 	)
 	defer resp2.Body.Close()
@@ -42,7 +42,7 @@ func TestIngestMissingFields(t *testing.T) {
 		name string
 		body map[string]any
 	}{
-		{"missing recipients", map[string]any{"event_type": "listen"}},
+		{"missing recipients", map[string]any{"event_type": "recording_pin"}},
 		{"missing event_type", map[string]any{"recipients": []string{"u"}}},
 	}
 	for _, tc := range cases {
@@ -62,8 +62,8 @@ func TestIngestNoSubscribers(t *testing.T) {
 	e := setup(t)
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"u"}, "event_type": "listen", "payload": testListenPayload()},
-		e.apiKey,
+		map[string]any{"recipients": []string{"u"}, "event_type": "nudge"}, // not in-app, so nothing reaches a user with no channel
+		defaultsAPIKey,
 	)
 	var out map[string]any
 	decodeJSON(t, resp, &out)
@@ -86,14 +86,14 @@ func TestIngestNoSubscribers(t *testing.T) {
 
 func TestIngestCreatesDeliveryAndOutboxRows(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
 		map[string]any{
 			"recipients": []string{"user-1"},
-			"event_type": "listen",
-			"payload":    testListenPayload(),
+			"event_type": "recording_pin",
+			"payload":    testPinPayload(),
 		},
 		e.apiKey,
 	)
@@ -103,8 +103,8 @@ func TestIngestCreatesDeliveryAndOutboxRows(t *testing.T) {
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("want 202, got %d", resp.StatusCode)
 	}
-	if out["delivery_count"].(float64) != 1 {
-		t.Fatalf("want delivery_count=1, got %v", out["delivery_count"])
+	if out["delivery_count"].(float64) != 2 { // webhook and in-app
+		t.Fatalf("want delivery_count=2, got %v", out["delivery_count"])
 	}
 
 	msgs, err := outbox.FetchPending(e.ctx, e.pool, 10)
@@ -123,14 +123,14 @@ func TestIngestCreatesDeliveryAndOutboxRows(t *testing.T) {
 
 func TestIngestIdempotency(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	payload := map[string]any{
 		"recipients":      []string{"user-1"},
-		"event_type":      "listen",
-		"payload":         testListenPayload(),
-		"idempotency_key": "listen-42-key",
+		"event_type":      "recording_pin",
+		"payload":         testPinPayload(),
+		"idempotency_key": "pin-42-key",
 	}
 
 	resp1 := e.tenantDo("POST", "/v1/events", payload, e.apiKey)
@@ -160,11 +160,11 @@ func TestIngestIdempotency(t *testing.T) {
 
 func TestIngestDryRun(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events?dry_run=true",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out map[string]any
@@ -173,8 +173,8 @@ func TestIngestDryRun(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("want 200, got %d", resp.StatusCode)
 	}
-	if out["delivery_count"].(float64) != 1 {
-		t.Fatalf("want delivery_count=1, got %v", out["delivery_count"])
+	if out["delivery_count"].(float64) != 2 { // webhook and in-app
+		t.Fatalf("want delivery_count=2, got %v", out["delivery_count"])
 	}
 
 	msgs, err := outbox.FetchPending(e.ctx, e.pool, 10)

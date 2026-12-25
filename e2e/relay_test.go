@@ -10,11 +10,11 @@ import (
 
 func TestRelayPublishesAndClearsOutbox(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	).Body.Close()
 
@@ -52,17 +52,17 @@ func TestRelayMultipleSubscribers(t *testing.T) {
 	e := setup(t)
 
 	// Two users subscribed to the same event type.
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/h1")
-	e.setupWebhookChannel(testTenantID, "user-2", "listen", "https://example.com/h2")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
-	e.waitForCacheWarm(e.apiKey, "user-2", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/h1")
+	e.setupWebhookChannel(testTenantID, "user-2", "recording_pin", "https://example.com/h2")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
+	e.waitForCacheWarm(e.apiKey, "user-2", "recording_pin")
 
 	e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	).Body.Close()
 	e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-2"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-2"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	).Body.Close()
 

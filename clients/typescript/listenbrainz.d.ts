@@ -68,7 +68,6 @@ export interface ListenbrainzEvents {
   cb_review: CritiqueBrainzReviewEvent;
   data_export: DataExportEvent;
   follow: FollowEvent;
-  listen: ListenEvent;
   listens_delete: ListensDeleteEvent;
   listens_import: ListensImportEvent;
   listens_sync: ListensSyncEvent;
@@ -163,18 +162,6 @@ export interface Service {
 }
 export interface FollowEvent {
   actor: Actor;
-}
-export interface ListenEvent {
-  actor: Actor;
-  listen: ListenMeta;
-  recording: ListenedRecording;
-}
-export interface ListenMeta {
-  duration_ms?: number;
-  listened_at: number;
-  music_service?: string;
-  recording_msid?: string;
-  submission_client?: string;
 }
 export interface NotificationEvent {
   actor: Actor;

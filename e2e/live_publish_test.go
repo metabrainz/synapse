@@ -81,9 +81,8 @@ func TestIngestNoNudgeForNonInApp(t *testing.T) {
 
 	r := e.tenantDo("POST", "/v1/events", map[string]any{
 		"recipients": []string{"alice"},
-		"event_type": "listen",
-		"payload":    testListenPayload(),
-	}, e.apiKey)
+		"event_type": "nudge",
+	}, defaultsAPIKey)
 	r.Body.Close()
 	if r.StatusCode != http.StatusAccepted {
 		t.Fatalf("ingest: want 202, got %d", r.StatusCode)

@@ -65,11 +65,6 @@ func TestEvents(t *testing.T) {
 		wantRender string
 	}{
 		{
-			et:         Listen,
-			good:       `{"actor":{"username":"anshgoyal","url":"https://listenbrainz.org/user/anshgoyal"},"listen":{"listened_at":1234567890},"recording":{"type":"recording","name":"Bohemian Rhapsody","artist_name":"Queen"}}`,
-			wantRender: "🎵 anshgoyal listened to Bohemian Rhapsody by Queen",
-		},
-		{
 			et:         RecordingRecommendation,
 			good:       `{"actor":{"username":"recommender","url":"https://listenbrainz.org/user/recommender"},"recording":{"type":"recording","name":"Paranoid Android","artist_name":"Radiohead"}}`,
 			wantRender: "🎵 recommender recommended Paranoid Android by Radiohead",

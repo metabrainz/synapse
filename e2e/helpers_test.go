@@ -285,15 +285,12 @@ func waitFor(t *testing.T, timeout time.Duration, check func() bool) {
 	t.Fatalf("condition not met within %s", timeout)
 }
 
-// testListenPayload returns a minimal valid payload for the listenbrainz/listen event type.
-func testListenPayload() map[string]any {
+// testPinPayload returns a minimal valid payload for the listenbrainz/recording_pin event type.
+func testPinPayload() map[string]any {
 	return map[string]any{
 		"actor": map[string]any{
 			"username": "test-user",
 			"url":      "https://listenbrainz.org/user/test-user",
-		},
-		"listen": map[string]any{
-			"listened_at": time.Now().Unix(),
 		},
 		"recording": map[string]any{
 			"type":        "recording",
@@ -305,11 +302,12 @@ func testListenPayload() map[string]any {
 
 // waitForCacheWarm polls the dry_run endpoint until the in-memory fanout cache
 // has picked up a subscription. Avoids fragile time.Sleep calls after setupChannel.
+// The in-app notification always counts as one, so only a second delivery proves the subscription.
 func (e *env) waitForCacheWarm(apiKey, userID, eventType string) {
 	e.t.Helper()
 	waitFor(e.t, 2*time.Second, func() bool {
 		resp := e.tenantDo("POST", "/v1/events?dry_run=true",
-			map[string]any{"recipients": []string{userID}, "event_type": eventType, "payload": testListenPayload()},
+			map[string]any{"recipients": []string{userID}, "event_type": eventType, "payload": testPinPayload()},
 			apiKey,
 		)
 		defer resp.Body.Close()
@@ -319,7 +317,7 @@ func (e *env) waitForCacheWarm(apiKey, userID, eventType string) {
 		var out map[string]any
 		json.NewDecoder(resp.Body).Decode(&out)
 		count, _ := out["delivery_count"].(float64)
-		return count > 0
+		return count > 1
 	})
 }
 

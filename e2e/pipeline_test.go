@@ -65,14 +65,14 @@ func publishIngestEvent(t *testing.T, amqpURL string, msg ingest.Message) {
 //	POST /v1/events → Postgres (event+delivery+outbox) → relay → RabbitMQ → worker → adapter
 func TestPipelineHTTPIngest(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
 		map[string]any{
 			"recipients": []string{"user-1"},
-			"event_type": "listen",
-			"payload":    testListenPayload(),
+			"event_type": "recording_pin",
+			"payload":    testPinPayload(),
 		},
 		e.apiKey,
 	)
@@ -82,8 +82,8 @@ func TestPipelineHTTPIngest(t *testing.T) {
 		t.Fatalf("ingest: want 202, got %d", resp.StatusCode)
 	}
 	eventID := int64(out["event_id"].(float64))
-	if out["delivery_count"].(float64) != 1 {
-		t.Fatalf("want delivery_count=1, got %v", out["delivery_count"])
+	if out["delivery_count"].(float64) != 2 { // webhook and in-app
+		t.Fatalf("want delivery_count=2, got %v", out["delivery_count"])
 	}
 
 	received := make(chan fanout.WorkerMessage, 1)
@@ -99,8 +99,8 @@ func TestPipelineHTTPIngest(t *testing.T) {
 		if msg.TenantID != testTenantID {
 			t.Errorf("want tenant_id %q, got %q", testTenantID, msg.TenantID)
 		}
-		if msg.EventType != "listen" {
-			t.Errorf("want event_type listen, got %q", msg.EventType)
+		if msg.EventType != "recording_pin" {
+			t.Errorf("want event_type recording_pin, got %q", msg.EventType)
 		}
 		if msg.EventID != eventID {
 			t.Errorf("want event_id %d, got %d", eventID, msg.EventID)
@@ -119,16 +119,16 @@ func TestPipelineHTTPIngest(t *testing.T) {
 //	events.ingest exchange → ingest consumer → Postgres → relay → RabbitMQ → worker → adapter
 func TestPipelineAMQPIngest(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	e.startIngestConsumer()
 
-	payload, _ := json.Marshal(testListenPayload())
+	payload, _ := json.Marshal(testPinPayload())
 	publishIngestEvent(t, e.amqpURL, ingest.Message{
 		TenantID:   testTenantID,
 		Recipients: []string{"user-1"},
-		EventType:  "listen",
+		EventType:  "recording_pin",
 		Payload:    json.RawMessage(payload),
 	})
 
@@ -150,8 +150,8 @@ func TestPipelineAMQPIngest(t *testing.T) {
 		if msg.TenantID != testTenantID {
 			t.Errorf("want tenant_id %q, got %q", testTenantID, msg.TenantID)
 		}
-		if msg.EventType != "listen" {
-			t.Errorf("want event_type listen, got %q", msg.EventType)
+		if msg.EventType != "recording_pin" {
+			t.Errorf("want event_type recording_pin, got %q", msg.EventType)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timeout: worker never received the AMQP-ingested message")
