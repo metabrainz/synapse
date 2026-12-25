@@ -19,14 +19,13 @@ func TestRender_KnownEvent(t *testing.T) {
 	msg := fanout.WorkerMessage{
 		TenantID:  "listenbrainz",
 		UserID:    "anshgoyal",
-		EventType: "listen",
+		EventType: "recording_pin",
 		Payload: json.RawMessage(`{
 			"actor":     { "username": "anshgoyal", "url": "https://listenbrainz.org/user/anshgoyal" },
-			"listen":    { "listened_at": 1234567890 },
 			"recording": { "type": "recording", "name": "Bohemian Rhapsody", "artist_name": "Queen" }
 		}`),
 	}
-	want := "🎵 anshgoyal listened to Bohemian Rhapsody by Queen"
+	want := "📌 anshgoyal pinned Bohemian Rhapsody by Queen"
 	if got := r.render(msg); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -56,7 +55,7 @@ func TestRender_MissingPayloadFields(t *testing.T) {
 	msg := fanout.WorkerMessage{
 		TenantID:  "listenbrainz",
 		UserID:    "anshgoyal",
-		EventType: "listen",
+		EventType: "recording_pin",
 		Payload:   json.RawMessage(`{}`),
 	}
 	if got := r.render(msg); got == "" {

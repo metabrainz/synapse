@@ -9,11 +9,11 @@ import (
 
 func TestDeliveriesListByEvent(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out map[string]any
@@ -29,8 +29,8 @@ func TestDeliveriesListByEvent(t *testing.T) {
 	if resp2.StatusCode != 200 {
 		t.Fatalf("list deliveries: want 200, got %d", resp2.StatusCode)
 	}
-	if len(dels) != 1 {
-		t.Fatalf("want 1 delivery, got %d", len(dels))
+	if len(dels) != 2 { // webhook, then in-app
+		t.Fatalf("want 2 deliveries, got %d", len(dels))
 	}
 	if dels[0]["status"] != "PENDING" {
 		t.Fatalf("want status PENDING, got %v", dels[0]["status"])
@@ -44,14 +44,14 @@ func TestDeliveriesEmptyWhenNoSubscribers(t *testing.T) {
 	e := setup(t)
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
-		e.apiKey,
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "nudge"}, // not in-app, so nothing reaches a user with no channel
+		defaultsAPIKey,
 	)
 	var out map[string]any
 	decodeJSON(t, resp, &out)
 	eventID := int64(out["event_id"].(float64))
 
-	resp2 := e.tenantDo("GET", fmt.Sprintf("/v1/events/%d/deliveries", eventID), nil, e.apiKey)
+	resp2 := e.tenantDo("GET", fmt.Sprintf("/v1/events/%d/deliveries", eventID), nil, defaultsAPIKey)
 	var dels []map[string]any
 	decodeJSON(t, resp2, &dels)
 	if len(dels) != 0 {

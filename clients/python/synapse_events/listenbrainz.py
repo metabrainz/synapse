@@ -22,14 +22,6 @@ class FollowEvent(TypedDict):
     actor: Actor
 
 
-class ListenMeta(TypedDict):
-    duration_ms: NotRequired[int]
-    listened_at: int
-    music_service: NotRequired[str]
-    recording_msid: NotRequired[str]
-    submission_client: NotRequired[str]
-
-
 class NotificationEvent(TypedDict):
     actor: Actor
     message: str
@@ -135,12 +127,6 @@ class Artist(EntityFields):
 Entity: TypeAlias = Recording | ReleaseGroup | Release | Artist
 
 
-class ListenEvent(TypedDict):
-    actor: Actor
-    listen: ListenMeta
-    recording: ListenedRecording
-
-
 class CritiqueBrainzReviewEvent(TypedDict):
     actor: Actor
     entity: Entity
@@ -152,7 +138,6 @@ class ListenbrainzEvents(TypedDict):
     cb_review: CritiqueBrainzReviewEvent
     data_export: DataExportEvent
     follow: FollowEvent
-    listen: ListenEvent
     listens_delete: ListensDeleteEvent
     listens_import: ListensImportEvent
     listens_sync: ListensSyncEvent

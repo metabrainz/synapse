@@ -54,7 +54,7 @@ func TestInAppNotifications(t *testing.T) {
 	for range n {
 		r := e.tenantDo("POST", "/v1/events", map[string]any{
 			"recipients": []string{alice},
-			"event_type": "follow", // listen is deliberately not in-app: too high-volume for an inbox
+			"event_type": "follow",
 			"payload":    map[string]any{"actor": map[string]any{"username": "carol", "url": "https://listenbrainz.org/user/carol"}},
 		}, e.apiKey)
 		r.Body.Close()

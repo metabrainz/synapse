@@ -242,7 +242,7 @@ func TestMetaBrainzWebhook(t *testing.T) {
 
 	t.Run("a user can't delete their email channel", func(t *testing.T) {
 		addEmailChannel(t, "120", "a@example.org", "2026-12-16T10:00:00Z")
-		hookID := e.setupWebhookChannel(testTenantID, "120", "listen", "https://example.com/hook")
+		hookID := e.setupWebhookChannel(testTenantID, "120", "recording_pin", "https://example.com/hook")
 		e.stub.grant("tok-120", "120")
 		var emailID int64
 		if err := e.pool.QueryRow(e.ctx, `SELECT id FROM user_channels WHERE user_id = '120' AND channel_type = 'email'`).Scan(&emailID); err != nil {

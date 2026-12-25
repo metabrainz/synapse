@@ -266,25 +266,26 @@ func TestMeTenantPreferences(t *testing.T) {
 		return *id
 	}
 	var firstHook int64
-	listenUpdatedAt := func() time.Time {
+	pinUpdatedAt := func() time.Time {
 		var at time.Time
 		if err := e.pool.QueryRow(e.ctx, `SELECT updated_at FROM user_event_subscriptions
-			WHERE user_id = $1 AND event_type = 'listen' AND channel_type = 'webhook'`, userID).Scan(&at); err != nil {
+			WHERE user_id = $1 AND event_type = 'recording_pin' AND channel_type = 'webhook'`, userID).Scan(&at); err != nil {
 			t.Fatal(err)
 		}
 		return at
 	}
-	dryRun := func() float64 {
+	// The dry run also counts the in-app notification, which no switch here affects.
+	externalDeliveries := func() float64 {
 		var out map[string]any
 		decodeJSON(t, e.tenantDo("POST", "/v1/events?dry_run=true", map[string]any{
-			"recipients": []string{userID}, "event_type": "listen", "payload": testListenPayload(),
+			"recipients": []string{userID}, "event_type": "recording_pin", "payload": testPinPayload(),
 		}, e.apiKey), &out)
 		n, _ := out["delivery_count"].(float64)
-		return n
+		return n - 1
 	}
 	waitDeliveries := func(want float64) {
 		t.Helper()
-		waitFor(t, 2*time.Second, func() bool { return dryRun() == want })
+		waitFor(t, 2*time.Second, func() bool { return externalDeliveries() == want })
 	}
 
 	t.Run("no channels: everything listed, only in_app available", func(t *testing.T) {
@@ -295,13 +296,13 @@ func TestMeTenantPreferences(t *testing.T) {
 		if in := p.Channels["in_app"]; !in.Available || !in.Enabled || !in.Events["follow"] {
 			t.Fatalf("want in_app available and on, got %v", in)
 		}
-		if wh, ok := p.Channels["webhook"]; !ok || wh.Available || !wh.Enabled || wh.Events["listen"] {
-			t.Fatalf("want webhook listed, unavailable, switch on, listen off: got %v", wh)
+		if wh, ok := p.Channels["webhook"]; !ok || wh.Available || !wh.Enabled || wh.Events["recording_pin"] {
+			t.Fatalf("want webhook listed, unavailable, switch on, recording_pin off: got %v", wh)
 		}
 	})
 
 	t.Run("channel the user lacks: 409 channel_not_owned", func(t *testing.T) {
-		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}},
+		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"recording_pin": true}}}},
 			http.StatusConflict, "channel_not_owned")
 	})
 
@@ -310,7 +311,7 @@ func TestMeTenantPreferences(t *testing.T) {
 		patchErr(map[string]any{"channels": map[string]any{"pigeon": map[string]any{"enabled": false}}}, http.StatusBadRequest, "channel_not_configurable")
 		firstHook = addHook("carol hook")
 		patchErr(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"nope": true}}}}, http.StatusBadRequest, "unknown_event_type")
-		if p := get(); p.Channels["webhook"].Events["listen"] {
+		if p := get(); p.Channels["webhook"].Events["recording_pin"] {
 			t.Fatal("a rejected PATCH must change nothing")
 		}
 	})
@@ -325,17 +326,17 @@ func TestMeTenantPreferences(t *testing.T) {
 	})
 
 	t.Run("turning an event on delivers to the user's channel without assigning one", func(t *testing.T) {
-		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
-		if wh := p.Channels["webhook"]; !wh.Available || !wh.Enabled || !wh.Events["listen"] || wh.ChannelID == nil || *wh.ChannelID != firstHook {
-			t.Fatalf("want webhook routed to %d with listen on, got %+v", firstHook, wh)
+		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"recording_pin": true}}}}, http.StatusOK)
+		if wh := p.Channels["webhook"]; !wh.Available || !wh.Enabled || !wh.Events["recording_pin"] || wh.ChannelID == nil || *wh.ChannelID != firstHook {
+			t.Fatalf("want webhook routed to %d with recording_pin on, got %+v", firstHook, wh)
 		}
 		waitDeliveries(1)
 	})
 
 	t.Run("channel switch off stops delivery but keeps the event choice", func(t *testing.T) {
 		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"enabled": false}}}, http.StatusOK)
-		if wh := p.Channels["webhook"]; wh.Enabled || !wh.Events["listen"] {
-			t.Fatalf("want channel off with listen kept, got %v", wh)
+		if wh := p.Channels["webhook"]; wh.Enabled || !wh.Events["recording_pin"] {
+			t.Fatalf("want channel off with recording_pin kept, got %v", wh)
 		}
 		waitDeliveries(0)
 		patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"enabled": true}}}, http.StatusOK)
@@ -352,9 +353,9 @@ func TestMeTenantPreferences(t *testing.T) {
 	})
 
 	t.Run("updated_at moves only when the value changes", func(t *testing.T) {
-		before := listenUpdatedAt()
-		patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}}, http.StatusOK)
-		if got := listenUpdatedAt(); !got.Equal(before) {
+		before := pinUpdatedAt()
+		patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"recording_pin": true}}}}, http.StatusOK)
+		if got := pinUpdatedAt(); !got.Equal(before) {
 			t.Fatalf("re-sending the same value moved updated_at: %v -> %v", before, got)
 		}
 	})
@@ -380,12 +381,12 @@ func TestMeTenantPreferences(t *testing.T) {
 	})
 
 	t.Run("event off", func(t *testing.T) {
-		before := listenUpdatedAt()
-		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": false}}}}, http.StatusOK)
-		if p.Channels["webhook"].Events["listen"] {
-			t.Fatal("want listen off")
+		before := pinUpdatedAt()
+		p := patch(map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"recording_pin": false}}}}, http.StatusOK)
+		if p.Channels["webhook"].Events["recording_pin"] {
+			t.Fatal("want recording_pin off")
 		}
-		if !listenUpdatedAt().After(before) {
+		if !pinUpdatedAt().After(before) {
 			t.Fatal("want updated_at moved on change")
 		}
 		waitDeliveries(0)
@@ -423,7 +424,7 @@ func TestMeFullFlow(t *testing.T) {
 	}
 
 	subResp := e.userDo("PATCH", "/v1/me/tenants/"+tenantID+"/preferences",
-		map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"listen": true}}}},
+		map[string]any{"channels": map[string]any{"webhook": map[string]any{"events": map[string]bool{"recording_pin": true}}}},
 		token,
 	)
 	subResp.Body.Close()
@@ -432,14 +433,13 @@ func TestMeFullFlow(t *testing.T) {
 	}
 
 	// Wait for fanout cache to pick up the new subscription.
-	e.waitForCacheWarm(apiKey, userID, "listen")
+	e.waitForCacheWarm(apiKey, userID, "recording_pin")
 
 	evResp := e.tenantDo("POST", "/v1/events", map[string]any{
 		"recipients": []string{userID},
-		"event_type": "listen",
+		"event_type": "recording_pin",
 		"payload": map[string]any{
 			"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
-			"listen":    map[string]any{"listened_at": 1779613826},
 			"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 		},
 	}, apiKey)

@@ -29,11 +29,11 @@ func (e *env) deliveryStatus(eventID int64) string {
 
 func TestWorkerRetryOnFailure(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out map[string]any
@@ -53,11 +53,11 @@ func TestWorkerRetryOnFailure(t *testing.T) {
 
 func TestWorkerMessageFields(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	).Body.Close()
 	e.relayTick()
@@ -76,14 +76,14 @@ func TestWorkerMessageFields(t *testing.T) {
 		if msg.UserID != "user-1" {
 			t.Errorf("want user_id user-1, got %q", msg.UserID)
 		}
-		if msg.EventType != "listen" {
-			t.Errorf("want event_type listen, got %q", msg.EventType)
+		if msg.EventType != "recording_pin" {
+			t.Errorf("want event_type recording_pin, got %q", msg.EventType)
 		}
 		var got map[string]any
 		json.Unmarshal(msg.Payload, &got)
-		listenMeta, _ := got["listen"].(map[string]any)
-		if _, ok := listenMeta["listened_at"]; !ok {
-			t.Errorf("payload missing listen.listened_at: %v", got)
+		recording, _ := got["recording"].(map[string]any)
+		if _, ok := recording["name"]; !ok {
+			t.Errorf("payload missing recording.name: %v", got)
 		}
 		if msg.Attempt != 0 {
 			t.Errorf("want attempt 0, got %d", msg.Attempt)

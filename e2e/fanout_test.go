@@ -26,18 +26,19 @@ func pollDeliveryCount(e *env, eventID int64) int {
 }
 
 // TestThreeGateFanout verifies Gates 2 and 3 must be open for a delivery.
-// Gate 1 is now enforced by the static registry (webhook is allowed for listenbrainz/listen).
+// Gate 1 is now enforced by the static registry (webhook is allowed for listenbrainz/recording_pin).
 func TestThreeGateFanout(t *testing.T) {
 	e := setup(t)
 
 	apiKey := e.apiKey
 	userID := "42"
-	e.setupWebhookChannel(testTenantID, userID, "listen", "http://localhost:19999/sink")
+	e.setupWebhookChannel(testTenantID, userID, "recording_pin", "http://localhost:19999/sink")
 
-	// Wait for the fanout cache to pick up the new subscription.
+	// Wait for the fanout cache to pick up the new subscription. The dry run also counts the
+	// in-app notification, which these gates don't affect.
 	waitFor(t, 2*time.Second, func() bool {
 		resp := e.tenantDo("POST", "/v1/events?dry_run=true",
-			map[string]any{"recipients": []string{userID}, "event_type": "listen", "payload": testListenPayload()},
+			map[string]any{"recipients": []string{userID}, "event_type": "recording_pin", "payload": testPinPayload()},
 			apiKey,
 		)
 		defer resp.Body.Close()
@@ -47,17 +48,16 @@ func TestThreeGateFanout(t *testing.T) {
 		var out map[string]any
 		json.NewDecoder(resp.Body).Decode(&out)
 		count, _ := out["delivery_count"].(float64)
-		return count > 0
+		return count > 1
 	})
 
 	fireAndCount := func(t *testing.T) int {
 		t.Helper()
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
 			"recipients": []string{userID},
-			"event_type": "listen",
+			"event_type": "recording_pin",
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
-				"listen":    map[string]any{"listened_at": 1779613826},
 				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
@@ -81,21 +81,20 @@ func TestThreeGateFanout(t *testing.T) {
 
 		waitFor(t, 2*time.Second, func() bool {
 			resp := e.tenantDo("POST", "/v1/events?dry_run=true",
-				map[string]any{"recipients": []string{userID}, "event_type": "listen", "payload": testListenPayload()},
+				map[string]any{"recipients": []string{userID}, "event_type": "recording_pin", "payload": testPinPayload()},
 				apiKey,
 			)
 			defer resp.Body.Close()
 			var out map[string]any
 			json.NewDecoder(resp.Body).Decode(&out)
 			count, _ := out["delivery_count"].(float64)
-			return count == 0
+			return count == 1
 		})
 
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
-			"recipients": []string{userID}, "event_type": "listen",
+			"recipients": []string{userID}, "event_type": "recording_pin",
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
-				"listen":    map[string]any{"listened_at": 1779613826},
 				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
@@ -108,29 +107,28 @@ func TestThreeGateFanout(t *testing.T) {
 
 	t.Run("user subscription disabled — no delivery", func(t *testing.T) {
 		e.mustExec(`UPDATE user_event_subscriptions SET is_enabled = false
-			WHERE user_id = $1 AND tenant_id = $2 AND event_type = 'listen' AND channel_type = 'webhook'`,
+			WHERE user_id = $1 AND tenant_id = $2 AND event_type = 'recording_pin' AND channel_type = 'webhook'`,
 			userID, testTenantID)
 		defer e.mustExec(`UPDATE user_event_subscriptions SET is_enabled = true
-			WHERE user_id = $1 AND tenant_id = $2 AND event_type = 'listen' AND channel_type = 'webhook'`,
+			WHERE user_id = $1 AND tenant_id = $2 AND event_type = 'recording_pin' AND channel_type = 'webhook'`,
 			userID, testTenantID)
 
 		waitFor(t, 2*time.Second, func() bool {
 			resp := e.tenantDo("POST", "/v1/events?dry_run=true",
-				map[string]any{"recipients": []string{userID}, "event_type": "listen", "payload": testListenPayload()},
+				map[string]any{"recipients": []string{userID}, "event_type": "recording_pin", "payload": testPinPayload()},
 				apiKey,
 			)
 			defer resp.Body.Close()
 			var out map[string]any
 			json.NewDecoder(resp.Body).Decode(&out)
 			count, _ := out["delivery_count"].(float64)
-			return count == 0
+			return count == 1
 		})
 
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
-			"recipients": []string{userID}, "event_type": "listen",
+			"recipients": []string{userID}, "event_type": "recording_pin",
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
-				"listen":    map[string]any{"listened_at": 1779613826},
 				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
@@ -149,13 +147,12 @@ func TestSchemaValidation(t *testing.T) {
 
 	validPayload := map[string]any{
 		"actor":     map[string]any{"username": "test-user", "url": "https://listenbrainz.org/user/test-user"},
-		"listen":    map[string]any{"listened_at": 1779613826},
 		"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
 	}
 
-	t.Run("valid listen payload — 202", func(t *testing.T) {
+	t.Run("valid recording_pin payload — 202", func(t *testing.T) {
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
-			"recipients": []string{"1"}, "event_type": "listen", "payload": validPayload,
+			"recipients": []string{"1"}, "event_type": "recording_pin", "payload": validPayload,
 		}, apiKey)
 		if resp.StatusCode != http.StatusAccepted {
 			var body map[string]any
@@ -165,29 +162,12 @@ func TestSchemaValidation(t *testing.T) {
 		resp.Body.Close()
 	})
 
-	t.Run("missing listen.listened_at — 400", func(t *testing.T) {
-		resp := e.tenantDo("POST", "/v1/events", map[string]any{
-			"recipients": []string{"1"},
-			"event_type": "listen",
-			"payload": map[string]any{
-				"actor":     map[string]any{"username": "u", "url": "https://listenbrainz.org/user/u"},
-				"listen":    map[string]any{},
-				"recording": map[string]any{"type": "recording", "name": "Dope Shope", "artist_name": "Yo Yo Honey Singh"},
-			},
-		}, apiKey)
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("expected 400 for missing listen.listened_at, got %d", resp.StatusCode)
-		}
-	})
-
 	t.Run("missing recording.name — 400", func(t *testing.T) {
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
 			"recipients": []string{"1"},
-			"event_type": "listen",
+			"event_type": "recording_pin",
 			"payload": map[string]any{
 				"actor":     map[string]any{"username": "u", "url": "https://listenbrainz.org/user/u"},
-				"listen":    map[string]any{"listened_at": 1779613826},
 				"recording": map[string]any{"artist_name": "Yo Yo Honey Singh"},
 			},
 		}, apiKey)
@@ -199,7 +179,7 @@ func TestSchemaValidation(t *testing.T) {
 
 	t.Run("unknown event type — 400", func(t *testing.T) {
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
-			"recipients": []string{"1"}, "event_type": "not_registered", "payload": testListenPayload(),
+			"recipients": []string{"1"}, "event_type": "not_registered", "payload": testPinPayload(),
 		}, apiKey)
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
@@ -207,21 +187,14 @@ func TestSchemaValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("full real-world listen payload — 202", func(t *testing.T) {
+	t.Run("full real-world recording_pin payload — 202", func(t *testing.T) {
 		resp := e.tenantDo("POST", "/v1/events", map[string]any{
 			"recipients": []string{"1"},
-			"event_type": "listen",
+			"event_type": "recording_pin",
 			"payload": map[string]any{
 				"actor": map[string]any{
 					"username": "yo-yo-fan",
 					"url":      "https://listenbrainz.org/user/yo-yo-fan",
-				},
-				"listen": map[string]any{
-					"listened_at":       1779613826,
-					"recording_msid":    "cbc6f6aa-b073-48db-8a2e-6dd69a428b12",
-					"music_service":     "spotify.com",
-					"duration_ms":       193608,
-					"submission_client": "listenbrainz-player",
 				},
 				"recording": map[string]any{
 					"type":         "recording",
@@ -229,6 +202,7 @@ func TestSchemaValidation(t *testing.T) {
 					"artist_name":  "Yo Yo Honey Singh, Deep Money",
 					"release_name": "International Villager",
 				},
+				"message": "on repeat",
 			},
 		}, apiKey)
 		if resp.StatusCode != http.StatusAccepted {

@@ -12,11 +12,11 @@ import (
 
 func TestCleanupReconcileStale(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out map[string]any
@@ -45,11 +45,11 @@ func TestCleanupReconcileStale(t *testing.T) {
 
 func TestCleanupReconcileDoesNotTouchRecentDeliveries(t *testing.T) {
 	e := setup(t)
-	e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-	e.waitForCacheWarm(e.apiKey, "user-1", "listen")
+	e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+	e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
 
 	resp := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"user-1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"user-1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out map[string]any
@@ -70,7 +70,7 @@ func TestCleanupPruneOldEvents(t *testing.T) {
 	e := setup(t)
 
 	resp1 := e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"u1"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"u1"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	)
 	var out1 map[string]any
@@ -78,7 +78,7 @@ func TestCleanupPruneOldEvents(t *testing.T) {
 	oldEventID := int64(out1["event_id"].(float64))
 
 	e.tenantDo("POST", "/v1/events",
-		map[string]any{"recipients": []string{"u2"}, "event_type": "listen", "payload": testListenPayload()},
+		map[string]any{"recipients": []string{"u2"}, "event_type": "recording_pin", "payload": testPinPayload()},
 		e.apiKey,
 	).Body.Close()
 
@@ -88,6 +88,8 @@ func TestCleanupPruneOldEvents(t *testing.T) {
 	); err != nil {
 		t.Fatalf("backdate event: %v", err)
 	}
+	// An event with a notification is kept whatever its age.
+	e.mustExec(`DELETE FROM notifications`)
 
 	if err := cleanup.PruneOldEvents(e.ctx, e.pool, 7*24*time.Hour); err != nil {
 		t.Fatalf("prune: %v", err)
@@ -179,9 +181,10 @@ func TestCleanupKeepsEventsThatStillHaveDependents(t *testing.T) {
 	})
 
 	t.Run("an unfinished delivery holds the event until it is terminal", func(t *testing.T) {
-		e.setupWebhookChannel(testTenantID, "user-1", "listen", "https://example.com/hook")
-		e.waitForCacheWarm(e.apiKey, "user-1", "listen")
-		id := ingest("listen", testListenPayload(), "user-1")
+		e.setupWebhookChannel(testTenantID, "user-1", "recording_pin", "https://example.com/hook")
+		e.waitForCacheWarm(e.apiKey, "user-1", "recording_pin")
+		id := ingest("recording_pin", testPinPayload(), "user-1")
+		e.mustExec(`DELETE FROM notifications WHERE event_id = $1`, id) // it would hold the event too
 		backdate(id)
 		for _, status := range []string{"PENDING", "RETRYING"} {
 			e.mustExec(`UPDATE deliveries SET status = $2 WHERE event_id = $1`, id, status)

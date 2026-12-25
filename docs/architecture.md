@@ -193,7 +193,7 @@ In-app notifications are an always-on channel: every recipient of an event gets 
 | `in_app` | Internal | Everyone |
 | `webhook`, `email`, `telegram` | External | Subscribed |
 
-Channel types not listed in `internal/channel` are external and subscribed. A channel enabled for everyone cannot be created, assigned or subscribed to (422) and is hidden from the event-type catalog. An event type produces notifications only if it lists `eventspec.ChannelInApp` in `AllowedChannels()`; every ListenBrainz event type does except `listen`, which is too high-volume for an inbox.
+Channel types not listed in `internal/channel` are external and subscribed. A channel enabled for everyone cannot be created, assigned or subscribed to (422) and is hidden from the event-type catalog. An event type produces notifications only if it lists `eventspec.ChannelInApp` in `AllowedChannels()`; every ListenBrainz event type does.
 
 ### Write path
 
